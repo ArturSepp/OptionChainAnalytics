@@ -26,7 +26,8 @@ def test_bloomberg_grid_tenors_and_forward_ticker(tmp_path):
     assert panel.groupby("fx_tenor", sort=False).size().to_dict() == dict.fromkeys(tenors, 5)
     np.testing.assert_allclose(panel.loc[panel.fx_tenor == "1Y", "forward_price"], 1.212)
 
-    raw.loc[raw.index[:14]].to_csv(path, index_label="security")
+    legacy_securities = example["_securities"](tenors[:2])
+    raw.loc[legacy_securities[::-1]].to_csv(path, index_label="security")
     old = example["reconstruct"](path).chain_ts
     pd.testing.assert_frame_equal(old.reset_index(drop=True), panel.iloc[:10].reset_index(drop=True))
 
