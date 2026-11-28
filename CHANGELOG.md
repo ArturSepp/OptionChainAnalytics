@@ -4,6 +4,8 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+## [6.1.1] - 2026-11-28
+
 ### Fixed
 
 - Require `vanilla-option-pricers>=2.1.0` for the Black delta-to-strike and
