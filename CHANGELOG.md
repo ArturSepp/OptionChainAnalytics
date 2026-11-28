@@ -4,6 +4,12 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Require `vanilla-option-pricers>=2.1.0` for the Black delta-to-strike and
+  premium accuracy used by FX smile reconstruction.
+- Make the offline Bloomberg snapshot regression independent of pandas row order.
+
 ## [6.1.0] - 2026-11-25
 
 ### Added
