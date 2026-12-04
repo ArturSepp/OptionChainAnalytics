@@ -137,6 +137,7 @@ extend-select = ["TID251", "TID253", "ICN"]
 ignore = ["E501"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
+"factormodels".msg = "Add the factor model in a downstream composition; this package does not depend on FactorModels."
 # A1: OCA depends on qis and vanilla-option-pricers; bbg-fetch is an optional provider integration.
 "optimalportfolios".msg = "A1: subject packages never import each other."
 "factorlasso".msg = "A1: subject packages never import each other."

@@ -11,6 +11,7 @@
   ],
   "forbidden": [
     "factorlasso",
+    "factormodels",
     "goal_based_allocation",
     "optimalportfolios",
     "privateassets",
