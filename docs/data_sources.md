@@ -2,20 +2,31 @@
 myst:
   html_meta:
     description: >-
-      Data sources for option-chain-analytics: raw and cache storage paths, loaders for CBOE
-      SPX/VIX, Tardis and Deribit crypto, and ThetaData equity option data, provider conventions and
-      data-rights boundaries.
+      Load historical index, crypto and equity option chains in Python. Find the OCA loader for each provider, the files or subscription it needs, and an offline example.
 ---
 
-# Data sources and access boundaries
+# Historical option chain data in Python for CBOE, Deribit, Tardis and ThetaData
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/OptionChainAnalytics/commit/312512765e5dcdd44fdd90103a26eac6837640ff)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
 
-OCA normalises feeds but does not grant data rights. Empirical datasets remain outside the
-repository until their redistribution terms are reviewed.
+<a id="data-sources-and-access-boundaries"></a>
+
+Choose the loader that matches your source and observation frequency. OCA uses
+the files or provider access you supply. To try the same chain queries without
+market data, run the [offline Python option chain example](first_success.md).
+
+| Historical data | Python loader | What you need |
+|---|---|---|
+| CBOE SPX and VIX end-of-day chains | `load_local_cboe_options_data` | Local fitted-chain files or their normalized cache. |
+| Deribit BTC and ETH snapshots | `load_local_deribit_contract_ts_data` | A local archive of Deribit snapshots. |
+| Tardis BTC and ETH chains | `load_local_tardis_contract_ts_data` for hourly data, `load_local_tardis_eod_options_data` for daily data | Local hourly files or a normalized end-of-day cache, respectively. |
+| ThetaData US equity and ETF chains | `load_thetadata_eod_options_data` for retrieval, `load_thetadata_eod_cache` for replay | An entitled ThetaData subscription for retrieval. An existing local cache suffices for replay. |
+
+The package ships the synthetic fixture. Empirical datasets are obtained
+separately under the relevant provider's terms.
 
 ## Canonical data catalogue and storage
 

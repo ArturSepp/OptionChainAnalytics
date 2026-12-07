@@ -19,9 +19,10 @@ Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalyt
 Point-in-time option-chain containers, feed normalisation, reconstruction, and queries for
 quantitative research.
 
-The fastest route is [first success](first_success.md). It is deterministic, offline, and requires
-no provider account. Before mapping empirical data, read the [schema contract](schema.md),
-[point-in-time rules](point_in_time.md), and [data-source boundaries](data_sources.md).
+Start with the [offline Python option chain example](first_success.md) to find the
+at-the-money strike, implied volatility and weekly roll expiry using synthetic data.
+For historical quotes, choose a loader in the [option chain data-sources guide](data_sources.md),
+then check the [DataFrame schema](schema.md) and [point-in-time rules](point_in_time.md).
 
 For an FX smile quoted in ATM volatility, risk reversals and market strangles,
 the [FX broker smile example](data_sources.md#fx-broker-smiles) reconstructs five

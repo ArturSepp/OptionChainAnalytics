@@ -2,19 +2,25 @@
 myst:
   html_meta:
     description: >-
-      A dated comparison of option-chain-analytics with QuantLib-Python, OpenBB and Optopsy by
-      scope, historical point-in-time option panels, provider coupling, and when to choose each.
+      Compare OptionChainAnalytics, QuantLib-Python, OpenBB and Optopsy for historical option chains, derivatives pricing, data retrieval and strategy backtesting.
 ---
 
-# Choosing an option-data tool
+# Option chain analysis software in Python compared
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/OptionChainAnalytics/commit/312512765e5dcdd44fdd90103a26eac6837640ff)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
 
-This comparison was checked on 2026-08-16 against each project's primary documentation. The tools
-solve overlapping but different problems; none is a universal replacement for the others.
+<a id="choosing-an-option-data-tool"></a>
+
+Choose **OptionChainAnalytics** to reconstruct historical option chains from
+your own timestamped observations, **QuantLib-Python** to price instruments or
+calibrate models, **OpenBB** to retrieve option chains through a supported data
+provider, and **Optopsy** to backtest options strategies. For a runnable example
+of historical reconstruction, start with the [offline OCA quickstart](first_success.md).
+
+The table records each project's documented scope as reviewed on 16 August 2026.
 
 | Tool | Primary scope | Historical point-in-time panel | Provider coupling | Choose it when |
 |---|---|---|---|---|

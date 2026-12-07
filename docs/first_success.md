@@ -2,22 +2,40 @@
 myst:
   html_meta:
     description: >-
-      A deterministic, offline first example for option-chain-analytics: a synthetic Black-Scholes-
-      Merton option panel with two observation times and three expiries, its ATM strike and
-      volatility, and a weekly roll expiry.
+      Run an offline Python example with 30 synthetic option contracts. Reconstruct a chain, read the front-expiry ATM strike and implied volatility, and select a weekly expiry.
 ---
 
-# First success
+# Python option chain example with ATM volatility and weekly expiry
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/OptionChainAnalytics/commit/312512765e5dcdd44fdd90103a26eac6837640ff)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
 
-This example is the release-gating public workflow. It creates two observation times, three
-expiries, five strikes, calls and puts, and an aligned spot series. Prices and Greeks are generated
-deterministically with Black-Scholes-Merton; there is no random state, network access, credential,
-or local-data dependency.
+<a id="first-success"></a>
+
+Reconstruct a synthetic option chain at its first observation, read the front
+expiry's at-the-money (ATM) strike and implied volatility, and select the weekly
+roll expiry. With the package installed, run this from the repository root:
+
+```console
+python examples/first_success.py
+```
+
+The script prints 30 contracts at the first observation. The nearest strike is
+100.00, its annualised implied volatility is 20.57%, and the weekly roll selects
+12 January 2024:
+
+```text
+contracts_at_first_time=30
+expiries=['12Jan2024', '19Jan2024', '16Feb2024']
+first_expiry_atm=100.00, vol=0.2057
+weekly_roll_expiries=['12Jan2024']
+```
+
+The Black-Scholes-Merton fixture generates calls and puts at five strikes for
+each of three expiries and includes two observation times with aligned spot prices.
+The calculation runs offline without a provider account.
 
 ## Reproducible released workflow
 
@@ -37,20 +55,18 @@ Installation and saving the script need internet access; the calculation below r
 Measure installation separately from execution, and allow any first Numba compilation to finish.
 No universal time-to-first-result is promised.
 
-This deterministic CPU workflow uses two synthetic observation times, three expiries, five strikes, calls and puts, and aligned spot values. It prints 30 contracts at the first observation, front-expiry ATM strike/volatility and the weekly roll expiry. Observation selection is exact by default; a previous-observation request must never select a future row. This is a synthetic Black-Scholes-Merton fixture, not empirical data or a calibrated market surface. No quotes, credentials, provider SDK, Arrow cache, files or network are required. Bloomberg/Tardis/CBOE access and provider-specific licensing belong to their documented optional routes.
+The example uses exact observation-time selection. See the
+[point-in-time rules](point_in_time.md) for selecting the previous observation and
+the [data-sources guide](data_sources.md) for empirical inputs.
 
 [Stable documentation](https://optionchainanalytics.readthedocs.io/en/stable/) is the release channel;
 [latest](https://optionchainanalytics.readthedocs.io/en/latest/) follows main and may include unreleased changes. Check the build's
 source version; a stable alias is not proof of the latest PyPI upload. Existing figures,
 results and conventions below remain the canonical example's contract.
 
-From the repository root, run:
+## Python source
 
-```bash
-python examples/first_success.py
-```
-
-The executable source is included directly below.
+This is the script used for the checkout command above.
 
 ```{literalinclude} ../examples/first_success.py
 :language: python
