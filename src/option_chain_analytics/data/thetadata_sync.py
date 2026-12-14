@@ -163,7 +163,7 @@ def attach_greeks(options: pd.DataFrame, greeks: pd.DataFrame, cutoff: pd.Timest
     reference_valid = same_session(reference, cutoff) & reference.le(frame['provider_greeks_timestamp'])
     comparison = backward_stock(stock_samples, reference.where(reference_valid), cutoff)
     frame = frame.join(comparison)
-    frame.rename(columns={key: f'provider_{key}' for key in GREEK_FIELDS if key in frame}, inplace=True)
+    frame = frame.rename(columns={key: f'provider_{key}' for key in GREEK_FIELDS if key in frame})
     frame['provider_reference_valid'] = reference_valid
     frame['provider_greeks_matched'] = True
     fields = [*KEY, *(key for key in frame if key.startswith(('provider_', 'reference_stock_')))]
