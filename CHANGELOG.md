@@ -4,6 +4,10 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- Require Python 3.11.5 or newer so dependency updates can resolve QIS 6.1 and later.
+
 ## [6.1.1] - 2026-11-28
 
 ### Fixed

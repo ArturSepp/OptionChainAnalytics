@@ -65,7 +65,7 @@ analytics and reporting are [`qis`](https://github.com/ArturSepp/QuantInvestStra
 
 ## Installation
 
-OptionChainAnalytics 6.0 and later requires Python 3.11 or newer. CI covers Python 3.11 through 3.14.
+The current source requires Python 3.11.5 or newer. CI covers Python 3.11 through 3.14.
 Python 3.10 users must remain on the 5.3.x release line.
 
 Install the published package:
