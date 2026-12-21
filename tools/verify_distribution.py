@@ -42,6 +42,9 @@ def verify_distribution(dist_dir: Path) -> None:
             'option_chain_analytics/data/cache.py',
             'option_chain_analytics/data/cboe.py',
             'option_chain_analytics/data/deribit.py',
+            'option_chain_analytics/deribit_history.py',
+            *(f'option_chain_analytics/data/deribit_history/{name}.py'
+              for name in ('__init__', 'inputs', 'marks', 'history', 'download', 'cache')),
             'option_chain_analytics/data/loaders.py',
             'option_chain_analytics/data/tardis.py',
             'option_chain_analytics/option_data.py',
@@ -128,6 +131,10 @@ def verify_distribution(dist_dir: Path) -> None:
             'examples/build_thetadata_eod_cache.py',
             'examples/fetch_thetadata_eod.py',
             'examples/first_success.py',
+            'examples/deribit_history.py',
+            'docs/deribit_history.md',
+            'src/option_chain_analytics/deribit_history.py',
+            'tests/test_deribit_history_api.py',
             'tools/verify_distribution.py',
         }
         missing_source_files = required_source_files - source_names

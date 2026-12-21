@@ -79,7 +79,7 @@ Provider-specific integrations are optional:
 | Extra | Capability |
 |---|---|
 | `cboe` | Local Arrow/Feather CBOE fitted-chain files |
-| `deribit` | Deribit HTTP collection helpers |
+| `deribit` | [Historical inverse options](docs/deribit_history.md) and live Deribit HTTP helpers. Add `cboe` for Parquet cache operations. |
 | `bloomberg` | Bloomberg retrieval through `bbg-fetch` |
 | `thetadata` | ThetaData national EOD equity/ETF option reports (Python 3.12+) |
 | `docs`, `all` | Documentation, or every optional integration |
@@ -319,7 +319,7 @@ A copyable software citation is:
   title={option-chain-analytics: Point-in-time option-chain containers, feed normalisation, reconstruction, and queries for quantitative research},
   author={Sepp, Artur},
   year={2026},
-  version={6.1.1.post1},
+  version={6.2.0},
   url={https://github.com/ArturSepp/OptionChainAnalytics}
 }
 ```

@@ -4,6 +4,18 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-21
+
+### Added
+
+- Estimate BTC and ETH inverse option marks from earlier trades with `reconstruct_deribit_history`.
+  The result includes both legs, pricing inputs, trade provenance and a separate hourly market panel.
+- Archive bounded public queries with `download_deribit_history`. Build verified Parquet generations
+  with `build_deribit_history_cache` and read them offline with `load_local_deribit_history`.
+- The `option_chain_analytics.deribit_history` module exposes `HistoryRequest`, `HistoryInputs`,
+  `DeribitHistory`, `read_history_inputs`, `load_deribit_responses` and the `HistoryError`,
+  `ArchiveError`, `CoverageError` and `ProviderError` exceptions. See the [offline example](examples/deribit_history.py).
+
 ### Changed
 
 - Require Python 3.11.5 or newer so dependency updates can resolve QIS 6.1 and later.

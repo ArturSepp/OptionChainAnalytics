@@ -42,7 +42,25 @@ from option_chain_analytics.visuals.chain_report import run_chain_report
 from option_chain_analytics.visuals.slices import plot_slice_open_interest, plot_slice_vols
 from option_chain_analytics.visuals.diagnostics import plot_quote_diagnostics
 
+_HISTORY = (
+    'build_deribit_history_cache',
+    'download_deribit_history',
+    'load_local_deribit_history',
+    'reconstruct_deribit_history',
+)
+
+
+def __getattr__(name: str):
+    """Resolve historical operations only when explicitly requested."""
+    if name in _HISTORY:
+        from . import deribit_history
+
+        return getattr(deribit_history, name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+
 __all__ = [
+    *_HISTORY,
     'DataSource',
     'ExpirySlice',
     'FXSmileQuote',

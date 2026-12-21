@@ -13,6 +13,7 @@ credentials stay in private local storage.
 
 | Example | Data required | Network | Result |
 |---|---|---:|---|
+| `deribit_history.py` | Simulated inverse call and put prints | No | Eight estimated option rows, IVs and source times. See the [guide](../docs/deribit_history.md). |
 | `first_success.py` | None; generated deterministic panel | No | Reconstructed chain, ATM volatility, and roll selection |
 | `fx_smile_bloomberg.py` (Development) | Bloomberg Desktop or a saved EUR/USD snapshot | Only with `--fetch` | Five-pillar FX mid-IV grids for 1M, 2M, 3M, 6M and 1Y from broker ATM, risk reversals and market strangles |
 | `quote_diagnostics.py` | None; generated panel with explicit injected defects | No | Quote quality, parity, source-row exclusions and optional diagnostic figure |

@@ -57,5 +57,6 @@ point_in_time
 quote_diagnostics
 queries
 data_sources
+deribit_history
 comparison
 ```

@@ -7,7 +7,7 @@ myst:
 
 # Historical Deribit inverse options
 
-*Author: [Artur Sepp](https://github.com/ArturSepp)*
+*Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-12-21](https://github.com/ArturSepp/OptionChainAnalytics/commit/93b66e816eb4669250cc60ce49c1c2c9935d8957)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).

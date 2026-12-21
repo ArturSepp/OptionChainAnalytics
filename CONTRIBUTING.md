@@ -54,7 +54,7 @@ python -m pytest tests/test_project_metadata.py -q
 
 Run the package's existing strict HTML command after a documentation edit and inspect the
 changed passage. On the maintainer's OneDrive checkout, dot-source the shared
-`Enter-AgentRepo.ps1` first and use `C:\Python\OptionChainAnalytics312\Scripts\python.exe`.
+`Enter-AgentRepo.ps1` first and use the external project interpreter it selects.
 Keep exports, caches, builds and run output on C. The development setup below is for ordinary contributor
 checkouts outside OneDrive; never create `.venv` in the synchronized checkout.
 
