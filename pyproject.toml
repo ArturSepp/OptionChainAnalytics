@@ -99,7 +99,7 @@ audit = ["pip-audit==2.10.1"]
 
 [project.urls]
 Homepage = "https://github.com/ArturSepp/OptionChainAnalytics"
-Documentation = "https://optionchainanalytics.readthedocs.io"
+Documentation = "https://optionchainanalytics.readthedocs.io/en/latest/"
 Repository = "https://github.com/ArturSepp/OptionChainAnalytics"
 Issues = "https://github.com/ArturSepp/OptionChainAnalytics/issues"
 Changelog = "https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CHANGELOG.md"

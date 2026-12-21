@@ -16,7 +16,6 @@ except ModuleNotFoundError:  # Python 3.10
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_DOCS_ROOT = 'https://optionchainanalytics.readthedocs.io/en/latest/'
-DOCUMENTATION_URL = 'https://optionchainanalytics.readthedocs.io'
 
 
 def test_release_candidate_metadata_is_aligned() -> None:
@@ -39,7 +38,7 @@ def test_release_candidate_metadata_is_aligned() -> None:
         for requirements in optional_dependencies.values()
         for requirement in requirements
     )
-    assert project['urls']['Documentation'] == DOCUMENTATION_URL
+    assert project['urls']['Documentation'] == PUBLIC_DOCS_ROOT
     assert f"version: {project['version']}" in citation
     assert f"## [{project['version']}]" in changelog
 
