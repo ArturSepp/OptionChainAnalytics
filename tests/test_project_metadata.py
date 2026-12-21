@@ -16,7 +16,6 @@ except ModuleNotFoundError:  # Python 3.10
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_DOCS_ROOT = 'https://optionchainanalytics.readthedocs.io/en/latest/'
-DOCUMENTATION_URL = 'https://optionchainanalytics.readthedocs.io'
 
 
 def test_release_candidate_metadata_is_aligned() -> None:
@@ -26,7 +25,7 @@ def test_release_candidate_metadata_is_aligned() -> None:
     citation = (REPOSITORY_ROOT / 'CITATION.cff').read_text(encoding='utf-8')
     changelog = (REPOSITORY_ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
 
-    assert re.fullmatch(r'\d+\.\d+\.\d+', project['version'])
+    assert re.fullmatch(r'\d+\.\d+\.\d+(?:\.post[1-9]\d*)?', project['version'])
     assert project['requires-python'] == '>=3.11'
     assert project['license'] == 'MIT'
     assert 'pillow>=13.0.0' in project['dependencies']
@@ -39,7 +38,7 @@ def test_release_candidate_metadata_is_aligned() -> None:
         for requirements in optional_dependencies.values()
         for requirement in requirements
     )
-    assert project['urls']['Documentation'] == DOCUMENTATION_URL
+    assert project['urls']['Documentation'] == PUBLIC_DOCS_ROOT
     assert f"version: {project['version']}" in citation
     assert f"## [{project['version']}]" in changelog
 

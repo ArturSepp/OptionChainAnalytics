@@ -4,6 +4,13 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+## [6.1.1.post1] - 2026-12-21
+
+### Fixed
+
+- Link directly to the [documentation](https://optionchainanalytics.readthedocs.io/en/latest/) from PyPI.
+  This post-release leaves the public API, calculations and dependencies unchanged.
+
 ## [6.1.1] - 2026-11-28
 
 ### Fixed
