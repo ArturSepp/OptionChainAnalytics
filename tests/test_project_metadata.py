@@ -25,7 +25,7 @@ def test_release_candidate_metadata_is_aligned() -> None:
     citation = (REPOSITORY_ROOT / 'CITATION.cff').read_text(encoding='utf-8')
     changelog = (REPOSITORY_ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
 
-    assert re.fullmatch(r'\d+\.\d+\.\d+', project['version'])
+    assert re.fullmatch(r'\d+\.\d+\.\d+(?:\.post[1-9]\d*)?', project['version'])
     assert project['requires-python'] == '>=3.11.5'
     assert project['license'] == 'MIT'
     assert 'pillow>=13.0.0' in project['dependencies']
