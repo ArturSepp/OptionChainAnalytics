@@ -4,6 +4,9 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+- Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
+  Documentation builds use Python 3.13. Runtime Python support is unchanged.
+
 ## [6.2.0] - 2026-12-21
 
 ### Added

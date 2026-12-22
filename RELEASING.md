@@ -26,7 +26,7 @@ uv sync --locked --group test
 uv run --no-sync pytest -q
 uv run --locked --only-group lint ruff check .
 uv run --no-sync python examples/first_success.py
-uv sync --locked --extra docs
+uv sync --python 3.13 --locked --extra docs
 uv run --no-sync python -m sphinx -E -W --keep-going -b html docs docs/_build/html
 uv build --sdist --clear --out-dir dist
 uv build --wheel dist/*.tar.gz --out-dir dist

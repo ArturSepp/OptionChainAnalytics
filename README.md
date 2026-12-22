@@ -290,7 +290,7 @@ simulated-data path exercises the same containers and queries as the optional em
 adapters. The documentation and distribution checks from a source checkout are:
 
 ```bash
-uv sync --locked --extra docs
+uv sync --python 3.13 --locked --extra docs
 uv run --no-sync python -m sphinx -E -W --keep-going -b html docs docs/_build/html
 uv build --sdist --clear --out-dir dist
 uv build --wheel dist/*.tar.gz --out-dir dist
