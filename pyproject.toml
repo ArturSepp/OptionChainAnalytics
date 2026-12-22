@@ -71,21 +71,24 @@ thetadata = [
     "python-dotenv>=1.0; python_version >= '3.12'",
     "thetadata>=1.0.9; python_version >= '3.12'",
 ]
+# Sphinx 9.2 supports patched Docutils and requires Python 3.13 for documentation.
 docs = [
+    "docutils>=0.23.1; python_version >= '3.13'",
     "certifi>=2026.10.19",
-    "furo>=2024.8.6",
-    "myst-parser>=4.0",
-    "sphinx>=8.0",
+    "furo>=2024.8.6; python_version >= '3.13'",
+    "myst-parser>=5.2.1; python_version >= '3.13'",
+    "sphinx>=9.2; python_version >= '3.13'",
 ]
 all = [
+    "docutils>=0.23.1; python_version >= '3.13'",
     "bbg-fetch>=2.3.0",
     "certifi>=2026.10.19",
-    "furo>=2024.8.6",
-    "myst-parser>=4.0",
+    "furo>=2024.8.6; python_version >= '3.13'",
+    "myst-parser>=5.2.1; python_version >= '3.13'",
     "pyarrow>=14.0.0",
     "python-dotenv>=1.0; python_version >= '3.12'",
     "requests>=2.31.0",
-    "sphinx>=8.0",
+    "sphinx>=9.2; python_version >= '3.13'",
     "tqdm>=4.66.0",
     "thetadata>=1.0.9; python_version >= '3.12'",
 ]
