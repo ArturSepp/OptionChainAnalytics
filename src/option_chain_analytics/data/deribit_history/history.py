@@ -17,9 +17,11 @@ ROUTES = {
     'last_trade': (HISTORY, TRADES),
     'candles': (PUBLIC, 'get_tradingview_chart_data'),
     'future_candles': (HISTORY, 'get_tradingview_chart_data'),
+    'option_candles': (HISTORY, 'get_tradingview_chart_data'),
     'funding': (PUBLIC, 'get_funding_rate_history'),
     'delivery': (PUBLIC, 'get_delivery_prices'),
 }
+HOURLY = ('funding', 'candles', 'future_candles', 'option_candles')
 INSTRUMENT = re.compile(r'(BTC|ETH)-(PERPETUAL|\d{1,2}[A-Z]{3}\d{2}(?:-\d+(?:d\d+)?-[CP])?)')
 
 
@@ -58,6 +60,30 @@ class HistoryRequest:
     end: pd.Timestamp
     required: tuple[str, ...] = ()
 
+    @classmethod
+    def hourly_windows(cls, kind: str, instrument: str, start: pd.Timestamp,
+                       end: pd.Timestamp) -> tuple['HistoryRequest', ...]:
+        """Plan consecutive four-week downloads for an explicit half-open hourly range.
+
+        Funding is indexed by the interval end, candles by the interval start.
+        For each returned request use download_deribit_history or replay the
+        corresponding local archive with load_deribit_responses. Each window
+        retains the standard page and exact hourly coverage checks.
+        """
+        if kind not in HOURLY:
+            raise ValueError('Expected an hourly funding or candle route')
+        lo, hi = _ms(start), _ms(end)
+        if lo >= hi or lo % HOUR or hi % HOUR:
+            raise ValueError('Expected increasing UTC hour boundaries')
+        step = 28 * 24 * HOUR
+        windows = []
+        for left in range(lo, hi, step):
+            window = cls(kind, instrument, pd.Timestamp(left, unit='ms', tz='UTC'),
+                         pd.Timestamp(min(left + step, hi), unit='ms', tz='UTC'))
+            window.specification()
+            windows.append(window)
+        return tuple(windows)
+
     def specification(self) -> dict:
         start, end = _ms(self.start), _ms(self.end)
         if self.kind not in ROUTES or not 0 < end - start <= 31 * 24 * HOUR:
@@ -74,12 +100,15 @@ class HistoryRequest:
                 raise ValueError('Specify the expected expired option names')
         elif self.required:
             raise ValueError('Only the catalogue accepts required names')
-        if self.kind in ('funding', 'candles', 'future_candles', 'delivery') and (start % HOUR or end % HOUR):
+        if (self.kind in HOURLY or self.kind == 'delivery') and (start % HOUR or end % HOUR):
             raise ValueError('Hourly requests must be aligned')
         if self.kind in ('funding', 'candles') and not name.endswith('-PERPETUAL'):
             raise ValueError('Expected a perpetual')
         if self.kind == 'future_candles' and (name.count('-') != 1 or name.endswith('-PERPETUAL')):
             raise ValueError('Expected a dated future')
+        if self.kind == 'option_candles':
+            if not name.endswith(('-C', '-P')) or float(name.split('-')[2].replace('d', '.')) <= 0:
+                raise ValueError('Expected an inverse option with a positive strike')
         host, method = ROUTES[self.kind]
         return dict(version=1, host=host, method=method, kind=self.kind, instrument=name,
                     start_ms=start, end_exclusive_ms=end, required=sorted(set(self.required)))
@@ -175,6 +204,8 @@ def _hourly(spec, page):
             block = [dict(zip(fields, values)) for values in zip(*(raw[k] for k in fields), strict=True)]
             for r in block:
                 _require(all(_number(v) for v in r.values()) and r['close'] > 0, 'Invalid candle')
+                if spec['kind'] == 'option_candles':
+                    _require(r['volume'] >= 0 and r['cost'] >= 0, 'Invalid option candle volume or cost')
                 r['timestamp'] = r['ticks']
                 r['close_time'] = r['ticks'] + HOUR
         _require(all(_integer(r['timestamp']) for r in block), 'Invalid timestamp')
