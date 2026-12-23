@@ -4,6 +4,8 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+- Require QIS 6.4.1 or later for skewness and kurtosis calculations with single-precision prices.
+
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
   Documentation builds use Python 3.13. Runtime Python support is unchanged.
 
