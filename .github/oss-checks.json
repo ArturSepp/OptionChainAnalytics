@@ -107,7 +107,7 @@
       "module": "stochvolmodels",
       "extra": "research",
       "sdk": false,
-      "commit": "52a44d758449185a3d6c34c291015d5141136532"
+      "commit": "7e8fca3c8d0c459a32ea15383bdcd8fc77b743de"
     }
   ]
 }

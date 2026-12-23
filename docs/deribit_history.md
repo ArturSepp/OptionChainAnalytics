@@ -84,10 +84,26 @@ Intervals are half-open and limited to 31 days per request. The same request res
 | `catalogue` | BTC or ETH and `required` as a tuple of expired option symbols. Only that subset is verified. |
 | `trades` and `last_trade` | Instrument name. Use the latter for one final print strictly before a boundary. |
 | `candles` and `future_candles` | Perpetual and dated future respectively. Supply bar-open times and use completed bars at `close_time`. |
+| `option_candles` | Inverse option. Read hourly OHLC, volume and cost at `close_time`. Only completed bars may enter a decision. |
 | `funding` | Perpetual. Align by the interval-ending time. |
 | `delivery` | BTC or ETH. The observation time `available_at` is the receipt time. Historical publication time is unknown. Keep this diagnostic separate from tradable inputs. |
 
 Check current [history availability](https://support.deribit.com/hc/en-us/articles/41177084651677-15-December-2026), [request limits](https://docs.deribit.com/articles/rate-limits) and [data terms](https://support.deribit.com/hc/en-us/articles/25944532191645-Deribit-Exchange-Membership-Terms-Deribit-FZE) before calling a provider or sharing any data. Keep original responses private.
+
+### Longer hourly ranges and expired options
+
+Use `HistoryRequest.hourly_windows` to split a range into consecutive windows of at most 28 days. Each window keeps its own resumable archive. Use timezone-aware hour boundaries and an exclusive end. To align a candle with funding at time `t`, take the bar that opens one hour earlier and finishes at `t`.
+
+```python
+def collect_hourly(kind, instrument, first, stop, raw):
+    for request in HistoryRequest.hourly_windows(kind, instrument, first, stop):
+        oca.download_deribit_history(request, raw)
+        yield from load_deribit_responses(request, raw)
+```
+
+Check the instrument listing time before requesting option candles. If a series begins after the requested start, verify the first available trading hour separately and explicitly narrow the request. The downloader rejects missing hours within a request. A returned zero-volume candle carries no evidence of a trade during that hour.
+
+Deribit [announced a two-year history limit](https://support.deribit.com/hc/en-us/articles/41177084651677-15-December-2026) for its public history node. Check coverage for each route. An empty trade result does not establish that an expired contract never traded. Option candles contain transaction prices and volumes. They cannot establish the exchange mark, trade IV, order within the hour, or executable spread. Keep estimates from candles separate from trade-based mark reconstruction.
 
 ## Save and verify a generation
 

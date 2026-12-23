@@ -159,9 +159,9 @@ def test_expired_subset_and_truncation(tmp_path):
     assert dl.load_deribit_responses(req, tmp_path) == rows
 
 
-@pytest.mark.parametrize('kind', ['funding', 'candles', 'future_candles'])
+@pytest.mark.parametrize('kind', ['funding', 'candles', 'future_candles', 'option_candles'])
 def test_hourly_coverage_and_bar_end(tmp_path, kind):
-    name = 'BTC-2JAN24' if kind == 'future_candles' else 'BTC-PERPETUAL'
+    name = {'option_candles': SYMBOL, 'future_candles': 'BTC-2JAN24'}.get(kind, 'BTC-PERPETUAL')
     req = HistoryRequest(kind, name, START, START + pd.Timedelta(hours=1))
     if kind == 'funding':
         row = dict(timestamp=MS, index_price=101., interest_1h=-.001, prev_index_price=100., interest_8h=.01)
@@ -170,7 +170,7 @@ def test_hourly_coverage_and_bar_end(tmp_path, kind):
         payload = dict(status='ok', ticks=[MS], open=[99.], low=[98.], high=[101.], close=[100.], cost=[1.], volume=[1.])
     send = responses(result(payload))
     dl.download_deribit_history(req, tmp_path, transport=send)
-    assert send.calls[0][0] == (HISTORY if kind == 'future_candles' else PUBLIC)
+    assert send.calls[0][0] == (HISTORY if kind in ('future_candles', 'option_candles') else PUBLIC)
     values = dl.load_deribit_responses(req, tmp_path)
     if kind == 'funding':
         assert values == payload
@@ -179,6 +179,54 @@ def test_hourly_coverage_and_bar_end(tmp_path, kind):
     with pytest.raises(CoverageError, match='Incomplete hourly'):
         dl.download_deribit_history(replace(req, end=req.end + pd.Timedelta(hours=1)), tmp_path,
                                     transport=responses(result(payload)))
+
+
+def test_hourly_windows_cover_inclusive_terminal_clock_without_overlap(tmp_path):
+    first = pd.Timestamp('2024-05-03 08:00Z')
+    stop = pd.Timestamp('2024-11-22 09:00Z')
+    windows = HistoryRequest.hourly_windows('funding', 'ETH-PERPETUAL', first, stop)
+    assert len(windows) == 8
+    assert windows[0].start == first and windows[-1].end == stop
+    assert all(a.end == b.start for a, b in zip(windows, windows[1:]))
+    assert all(w.end - w.start <= pd.Timedelta(days=28) for w in windows)
+
+    def transport(host, method, params, timeout):
+        assert host == PUBLIC and method == 'get_funding_rate_history'
+        return result([dict(timestamp=t, index_price=101., prev_index_price=100., interest_1h=0., interest_8h=0.)
+                       for t in range(params['start_timestamp'] + 1, params['end_timestamp'] + 1, 3600000)])
+
+    ticks = []
+    for req in windows:
+        receipt = dl.download_deribit_history(req, tmp_path, transport=transport)
+        assert dl.download_deribit_history(req, tmp_path) == receipt
+        ticks.extend(row['timestamp'] for row in dl.load_deribit_responses(req, tmp_path))
+    assert ticks == list(range(first.value // 1000000, stop.value // 1000000, 3600000))
+    assert len(ticks) == 4873
+
+
+@pytest.mark.parametrize('kind,name', [
+    ('option_candles', 'BTC-PERPETUAL'), ('option_candles', 'ETH-3JAN24'),
+    ('option_candles', 'BTC-3JAN24-0-C'), ('trades', SYMBOL), ('last_trade', SYMBOL),
+])
+def test_hourly_windows_reject_wrong_route(kind, name):
+    with pytest.raises(ValueError):
+        HistoryRequest.hourly_windows(kind, name, START, START + pd.Timedelta(hours=1))
+
+
+def test_hourly_windows_reject_bad_interval():
+    for start in (START.tz_localize(None), START + pd.Timedelta(minutes=1), START + pd.Timedelta(hours=1)):
+        with pytest.raises(ValueError):
+            HistoryRequest.hourly_windows('candles', 'BTC-PERPETUAL', start, START + pd.Timedelta(hours=1))
+
+
+def test_option_candle_requires_nonnegative_volume_and_keeps_empty_hours(tmp_path):
+    req = HistoryRequest('option_candles', SYMBOL, START, START + pd.Timedelta(hours=1))
+    raw = dict(status='ok', ticks=[MS], open=[.02], low=[.02], high=[.02], close=[.02], cost=[0.], volume=[0.])
+    dl.download_deribit_history(req, tmp_path, transport=responses(result(raw)))
+    row, = dl.load_deribit_responses(req, tmp_path)
+    assert row['volume'] == 0 and 'mark_price' not in row
+    with pytest.raises(CoverageError):
+        dl.download_deribit_history(req, tmp_path / 'bad', transport=responses(result(dict(raw, volume=[-1.]))))
 
 
 def test_delivery_offsets_and_identity(tmp_path):
