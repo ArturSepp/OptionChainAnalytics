@@ -5,6 +5,8 @@
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
 
+[Publications and BibTeX](https://artursepp.github.io/ArturSepp/publications/?utm_source=github&utm_medium=readme&utm_campaign=OptionChainAnalytics&utm_content=publications) · [Research, talks and slides](https://artursepp.com/research/?utm_source=github&utm_medium=readme&utm_campaign=OptionChainAnalytics&utm_content=research)
+
 **Point-in-time option-chain containers, feed normalisation, reconstruction, and queries for quantitative research**
 
 OCA is the data-container layer: provider credentials and data rights, stochastic-volatility
