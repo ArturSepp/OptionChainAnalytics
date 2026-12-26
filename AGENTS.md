@@ -158,11 +158,14 @@ not authorise adding those dependencies to core or importing them at package roo
 
 ```
 src/option_chain_analytics/
+  README.md                source map and public import example
   __init__.py              stable package-root exports
+  api.py                   CORE_API names grouped by task
   option_data.py           OptionsDataDFs and point-in-time observation panels
   option_chain.py          expiry slices, SlicesChain, schema enums, and chain queries
   reconstruction.py        exact/previous and scheduled-chain reconstruction
   conventions.py           option-selection and maturity/time conventions
+  data/README.md           adapter access, outputs, units and timestamps
   data/cache.py            shared normalized-cache schema and metadata helpers
   data/cboe.py             CBOE SPX/VIX normalization and local cache support
   data/tardis.py           Tardis histories and exact-time EOD cache support
@@ -224,6 +227,9 @@ both wheel and source distribution from clean, outside-checkout environments.
 - Every runnable example defines a `Locals` enum and a `run_local(local=...)` dispatcher, with the
   selected default invoked explicitly under the `__main__` guard. Examples remain broader public
   workflows rather than component development runners.
+- The package root is the canonical public import path. Use the documented alias
+  `import option_chain_analytics as oca`. When adding a name to `CORE_API` in `api.py`,
+  write its NumPy-style docstring in the same change.
 - Public docstrings use NumPy style. Provider transformations document source timezones, price
   units, and any inferred fields.
 
