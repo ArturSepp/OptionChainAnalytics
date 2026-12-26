@@ -30,6 +30,6 @@ svm_chain = option_chain_from_oca(chain=chain, days_map={'1w': 7, '1m': 21})
 
 Check units and identifiers in the StochVolModels
 [adapter guide](https://github.com/ArturSepp/StochVolModels/blob/main/src/stochvolmodels/fitters/adapters/README.md)
-and [data table](https://github.com/ArturSepp/StochVolModels/blob/main/src/stochvolmodels/data/README.md#module-reference).
-See [option chain conventions](https://github.com/ArturSepp/StochVolModels/blob/main/docs/option_chains_and_conventions.md#units-and-quotation)
+and [data table](https://github.com/ArturSepp/StochVolModels/blob/main/src/stochvolmodels/data/README.md#user-content-module-reference).
+See [option chain conventions](https://github.com/ArturSepp/StochVolModels/blob/main/docs/option_chains_and_conventions.md#user-content-units-and-quotation)
 for forward, discount and volatility inputs.
