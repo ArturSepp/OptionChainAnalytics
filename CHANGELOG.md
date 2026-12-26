@@ -14,6 +14,9 @@ All notable public changes to OptionChainAnalytics are recorded here.
 - Plan contiguous four-week Deribit downloads with `HistoryRequest.hourly_windows`.
   The `option_candles` route archives hourly BTC and ETH inverse option OHLC and volume separately from trades.
 
+- Compute rolled ATM volatility and skew with `compute_atm_vol_skew_timeseries`.
+  This supersedes the 5.0.0 removal of `generate_atm_vols_skew`. The separate
+  `generate_vol_delta_ts` workflow stays downstream.
 - Load a provider panel with `load_options_data` or create a deterministic daily panel with
   `generate_simulated_options_history`.
 - Import `RollMaturitySelection`, `generate_roll_maturities`,

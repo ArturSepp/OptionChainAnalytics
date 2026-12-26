@@ -19,12 +19,12 @@ from pathlib import Path
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
 from option_chain_analytics import (
     OptionsDataDFs,
+    compute_atm_vol_skew_timeseries,
     create_chain_timeseries,
     generate_simulated_options_history,
 )
@@ -60,36 +60,12 @@ def extract_rolling_metrics(
         dates_schedule=options_data.get_timeindex(),
         time_selection='exact',
     )
-    records = []
-    for value_time, chain in chains.items():
-        roll_boundary = value_time + pd.Timedelta(days=days_before_roll)
-        eligible = [
-            (expiry_slice.expiry_time, slice_id)
-            for slice_id, expiry_slice in chain.expiry_slices.items()
-            if expiry_slice.expiry_time >= roll_boundary
-        ]
-        if not eligible:
-            continue
-
-        expiry_time, slice_id = min(eligible)
-        atm_vol = chain.get_atm_vol(slice_id=slice_id)
-        skew = chain.get_skew(slice_id=slice_id, delta=delta)
-        if atm_vol is None or not np.isfinite(atm_vol):
-            continue
-        records.append(
-            {
-                'value_time': value_time,
-                'expiration': expiry_time,
-                'dte': (expiry_time - value_time).total_seconds() / 86_400.0,
-                'atm_vol': float(atm_vol),
-                'skew': np.nan if skew is None or not np.isfinite(skew) else float(skew),
-            }
-        )
-
-    metrics = pd.DataFrame(records).set_index('value_time').sort_index()
+    metrics = compute_atm_vol_skew_timeseries(chains=chains,
+                                              days_before_roll=days_before_roll,
+                                              delta=delta)
     if metrics.empty:
         raise RuntimeError('the simulated history produced no eligible rolling expiries')
-    return metrics
+    return metrics[['expiry', 'dte', 'atm_vol', 'skew']].rename(columns={'expiry': 'expiration'})
 
 
 def _format_time_axis(figure: Figure) -> None:

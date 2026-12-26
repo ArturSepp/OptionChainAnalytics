@@ -156,3 +156,68 @@ def create_chain_timeseries(
         if chain is not None:
             chains[timestamp] = chain
     return chains
+
+
+def compute_atm_vol_skew_timeseries(chains: Dict[pd.Timestamp, SlicesChain],
+                                    days_before_roll: int = 7,
+                                    delta: float = 0.25
+                                    ) -> pd.DataFrame:
+    """Measure ATM volatility and delta skew on the earliest eligible expiry at each time.
+
+    At scheduled time t choose the first expiry T with T >= t + days_before_roll.
+    Use the chain's NEAREST rule. ATM volatility is the mean of call and put mark
+    IV at the selected strike. Skew is (IV_call(delta) - IV_put(-delta)) / ln(K_call / K_put).
+    Omit a time without an eligible slice or finite ATM volatility. Missing or non-finite
+    skew gives NaN without removing the row.
+
+    Parameters
+    ----------
+    chains : dict of pandas.Timestamp to SlicesChain
+        Output of create_chain_timeseries, keyed by schedule time. A feed observation
+        after its schedule time raises ValueError.
+    days_before_roll : int, default 7
+        Minimum remaining calendar days, including equality.
+    delta : float, default 0.25
+        Absolute delta strictly between zero and one half.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Sorted value_time index with observation_time (actual feed time), expiry_id,
+        expiry, dte = (T - t) in fractional days, atm_vol in decimal units and skew
+        in decimal volatility per unit log-strike.
+    """
+    if not isinstance(chains, dict):
+        raise ValueError(f"expected a dictionary of chains, got {type(chains)!r}")
+    if not isinstance(days_before_roll, (int, np.integer)) or days_before_roll < 0:
+        raise ValueError(f"expected non-negative integer days_before_roll, got {days_before_roll!r}")
+    if not isinstance(delta, (int, float, np.integer, np.floating)) or not 0.0 < delta < 0.5:
+        raise ValueError(f"expected 0 < delta < 0.5, got {delta!r}")
+
+    columns = ['observation_time', 'expiry_id', 'expiry', 'dte', 'atm_vol', 'skew']
+    offset = pd.Timedelta(days=int(days_before_roll))
+    records = []
+    for value_time, chain in chains.items():
+        if not isinstance(value_time, pd.Timestamp) or not isinstance(chain, SlicesChain):
+            raise ValueError(f"expected timestamp and chain, got {value_time!r} and {type(chain)!r}")
+        if not chain.value_time <= value_time:
+            raise ValueError(f"observation_time={chain.value_time!r} exceeds value_time={value_time!r}")
+        boundary = value_time + offset
+        eligible = [(item.expiry_time, key) for key, item in chain.expiry_slices.items()
+                    if item.expiry_time >= boundary]
+        if not eligible:
+            continue
+        expiry, slice_id = min(eligible)
+        atm_vol = chain.get_atm_vol(slice_id=slice_id)
+        if atm_vol is None or not np.isfinite(atm_vol):
+            continue
+        skew = chain.get_skew(slice_id=slice_id,
+                              delta=delta)
+        dte = (expiry - value_time).total_seconds() / 86_400.0
+        records.append((value_time, chain.value_time, slice_id, expiry, dte, float(atm_vol),
+                        float(skew) if skew is not None and np.isfinite(skew) else np.nan))
+
+    if not records:
+        return pd.DataFrame(columns=columns,
+                            index=pd.DatetimeIndex([], name='value_time'))
+    return pd.DataFrame(records, columns=['value_time', *columns]).set_index('value_time').sort_index()

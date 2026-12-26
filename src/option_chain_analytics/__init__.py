@@ -31,7 +31,11 @@ from option_chain_analytics.option_chain import (
     get_contract_execution_price,
 )
 from option_chain_analytics.option_data import FuturesChainTs, OptionsDataDFs
-from option_chain_analytics.reconstruction import create_chain_at_time, create_chain_timeseries
+from option_chain_analytics.reconstruction import (
+    compute_atm_vol_skew_timeseries,
+    create_chain_at_time,
+    create_chain_timeseries,
+)
 from option_chain_analytics.diagnostics import (
     QuoteDiagnosticConfig,
     QuoteDiagnosticReport,
@@ -83,6 +87,7 @@ __all__ = [
     'SliceColumn',
     'SlicesChain',
     'StrikeSelection',
+    'compute_atm_vol_skew_timeseries',
     'compute_option_portfolio_dt',
     'compute_portfolio_payoff',
     'compute_time_to_maturity',

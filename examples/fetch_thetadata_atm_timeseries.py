@@ -20,13 +20,13 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
 from option_chain_analytics import (
     OptionsDataDFs,
     SlicesChain,
+    compute_atm_vol_skew_timeseries,
     create_chain_timeseries,
     load_thetadata_eod_cache,
     load_thetadata_eod_options_timeseries,
@@ -92,11 +92,27 @@ def extract_rolling_atm_vols(
     days_before_roll: int = 7,
     delta: float = 0.25,
 ) -> tuple[dict[pd.Timestamp, SlicesChain], pd.DataFrame]:
-    """Reconstruct exact EOD chains and extract rolling ATM vol and delta skew."""
+    """Reconstruct exact EOD chains and extract rolling ATM volatility and skew.
+
+    Parameters
+    ----------
+    options_data : OptionsDataDFs
+        Panel of normalised end-of-day observations.
+    days_before_roll : int
+        Minimum calendar days to expiry, including the boundary.
+    delta : float
+        Absolute delta for the call-minus-put slope.
+
+    Returns
+    -------
+    tuple
+        Chains and a frame with decimal ATM volatility, skew per unit log-strike,
+        expiration and fractional days to expiry.
+    """
     if days_before_roll < 0:
-        raise ValueError('days_before_roll must be non-negative')
+        raise ValueError(f'days_before_roll must be non-negative, got {days_before_roll!r}')
     if not 0.0 < delta < 0.5:
-        raise ValueError('delta must be strictly between 0 and 0.5')
+        raise ValueError(f'delta must be strictly between 0 and 0.5, got {delta!r}')
 
     observation_times = options_data.get_timeindex()
     chains = create_chain_timeseries(
@@ -104,30 +120,12 @@ def extract_rolling_atm_vols(
         dates_schedule=observation_times,
         time_selection='exact',
     )
-    records: dict[pd.Timestamp, dict[str, object]] = {}
-    for value_time, chain in chains.items():
-        roll_boundary = value_time + pd.Timedelta(days=days_before_roll)
-        eligible = [
-            (expiry_slice.expiry_time, slice_id)
-            for slice_id, expiry_slice in chain.expiry_slices.items()
-            if expiry_slice.expiry_time >= roll_boundary
-        ]
-        if not eligible:
-            continue
-        expiry_time, slice_id = min(eligible)
-        atm_vol = chain.get_atm_vol(slice_id=slice_id)
-        if atm_vol is None or not np.isfinite(atm_vol):
-            continue
-        skew = chain.get_skew(slice_id=slice_id, delta=delta)
-        records[value_time] = {
-            'atm_vol': float(atm_vol),
-            'skew': np.nan if skew is None or not np.isfinite(skew) else float(skew),
-            'expiration': expiry_time,
-            'dte': (expiry_time - value_time).total_seconds() / (24.0 * 60.0 * 60.0),
-        }
-
-    atm_data = pd.DataFrame.from_dict(records, orient='index').sort_index()
-    atm_data.index = pd.DatetimeIndex(atm_data.index, name='value_time')
+    metrics = compute_atm_vol_skew_timeseries(chains=chains,
+                                              days_before_roll=days_before_roll,
+                                              delta=delta)
+    if metrics.empty:
+        return chains, pd.DataFrame(index=metrics.index)
+    atm_data = metrics[['atm_vol', 'skew', 'expiry', 'dte']].rename(columns={'expiry': 'expiration'})
     return chains, atm_data
 
 
