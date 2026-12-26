@@ -1318,7 +1318,7 @@ wheels = [
 
 [[package]]
 name = "option-chain-analytics"
-version = "6.2.0"
+version = "6.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },

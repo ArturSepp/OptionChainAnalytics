@@ -4,6 +4,17 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-26
+
+`ExpirySlice.get_mid_bid_ask` returns the midpoint when both quotes are finite, scaled to USD.
+Beyond the final expiry, `SlicesChain.get_next_slice_after_date` returns the last slice identifier.
+`get_contract_execution_price` accepts `execution_price_type` and now defaults
+`is_trade_at_bid_ask` to `None`. Omitting both selects the mark.
+`ExpirySlice(is_force_all_columns_data=True)` checks for required columns.
+`compute_days_to_maturity` has been removed. Default provider paths use the platform separator.
+`ChainTs.get_spot_and_perp_price` returns the two prices at the requested time,
+and empty call, put and joint slices no longer print messages.
+
 - Require QIS 6.4.1 or later for skewness and kurtosis calculations with single-precision prices.
 
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
