@@ -1128,12 +1128,15 @@ class SlicesChain:
         return delta_vol_matrix
 
     def plot_total_oi_in_maturity(self,
-                                  title: str = None,
+                                  title: Optional[str] = None,
                                   is_usd: bool = True,
-                                  ax: plt.Subplot = None,
-                                  **kwargs
+                                  ax: Optional[plt.Axes] = None,
+                                  **kwargs: object
                                   ) -> None:
         """Plot stacked put and call open interest by expiry.
+
+        For each side, sum ``OI_i`` in contracts or ``OI_i * F_i`` in USD,
+        where F_i is the forward for contract i's expiry.
 
         Parameters
         ----------
@@ -1156,9 +1159,12 @@ class SlicesChain:
 
         totals_by_mat = pd.concat(totals_by_mat, axis=1).T
         totals_by_mat_all = totals_by_mat.sum(axis=0)
-        totals_by_mat = totals_by_mat.rename({'P': f'Puts total = {totals_by_mat_all[0]:,.0f}',
-                                              'C': f'Calls total = {totals_by_mat_all[1]:,.0f}'},
-                                             axis=1)
+        puts_total = totals_by_mat_all['P']
+        calls_total = totals_by_mat_all['C']
+        totals_by_mat = totals_by_mat.rename(
+            {'P': f'Puts total = {puts_total:,.0f}', 'C': f'Calls total = {calls_total:,.0f}'},
+            axis=1,
+        )
 
         qis.plot_bars(totals_by_mat,
                   stacked=True,
@@ -1171,12 +1177,15 @@ class SlicesChain:
                   **kwargs)
 
     def plot_total_oi_in_strikes(self,
-                                 title: str = None,
+                                 title: Optional[str] = None,
                                  is_usd: bool = True,
-                                 ax: plt.Subplot = None,
-                                 **kwargs
+                                 ax: Optional[plt.Axes] = None,
+                                 **kwargs: object
                                  ) -> None:
         """Plot stacked put and call open interest by strike.
+
+        For each side, sum ``OI_i`` in contracts or ``OI_i * F_i`` in USD,
+        where F_i is the forward for contract i's expiry.
 
         Parameters
         ----------
@@ -1208,9 +1217,13 @@ class SlicesChain:
         puts_by_strike = pd.Series(puts_by_strike, name='P')
         totals_by_strike = pd.concat([puts_by_strike, calls_by_strike], axis=1).sort_index()
         totals_by_mat_all = totals_by_strike.sum(axis=0)
-        totals_by_strike = totals_by_strike.rename({'P': f'Puts total = {totals_by_mat_all[0]:,.0f}',
-                                                    'C': f'Calls total = {totals_by_mat_all[1]:,.0f}'},
-                                                   axis=1)
+        puts_total = totals_by_mat_all['P']
+        calls_total = totals_by_mat_all['C']
+        totals_by_strike = totals_by_strike.rename(
+            {'P': f'Puts total = {puts_total:,.0f}', 'C': f'Calls total = {calls_total:,.0f}'},
+            axis=1,
+        )
+
         qis.plot_bars(totals_by_strike,
                       stacked=True,
                       yvar_format='{:,.0f}',

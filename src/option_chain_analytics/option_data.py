@@ -33,10 +33,11 @@ class ChainTs:
     spot_data: pd.DataFrame
     ticker: str
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Index observations by exchange time and initialize cached analytics."""
         self.chain_ts_group_by_time = self.chain_ts.groupby(SliceColumn.EXCHANGE_TIME.value)
         self.ewm_vol: Optional[pd.Series] = None
+        self._ewm_vol_span: Optional[float] = None
 
     def get_contract_data(self, contact: str) -> pd.DataFrame:
         """Return all observations for one contract identifier.
@@ -285,30 +286,44 @@ class ChainTs:
                     value_time: pd.Timestamp,
                     span: float = 168  # =7*24
                     ) -> float:
-        """Look up cached exponentially weighted volatility of log spot returns.
+        """Return annualised exponentially weighted volatility of hourly log spot returns.
 
-        Annualisation uses 24 × 365 hourly periods. The first call sets the span
-        for the cached series. Use times at or after the first observation.
-        An earlier request produces position -1 and reads the final row.
+        For hourly closes S_t, use ``r_t = ln(S_t / S_{t-1})`` and
+        ``lam = 1 - 2 / (span + 1)``. Start variance at the first squared
+        return and update it as ``v_t = lam * v_{t-1} + (1 - lam) * r_t^2``.
+        A change of span recomputes the cached series.
 
         Parameters
         ----------
         value_time : pandas.Timestamp
-            Lookup time for the last available volatility.
+            Use the last observation at or before this time.
         span : float
-            Smoothing span in observations, default 168.
+            Smoothing span in hourly observations, default 168.
 
         Returns
         -------
         float
-            Annualised volatility in decimal units.
+            Annualised volatility ``sqrt(24 * 365 * v_t)`` in decimal units.
+            The first observation has no return and gives NaN.
+
+        Raises
+        ------
+        ValueError
+            If the requested time precedes the first spot observation.
         """
-        if self.ewm_vol is None:
+        first_time = self.spot_data.index[0]
+        if value_time < first_time:
+            raise ValueError(f'value_time {value_time} precedes the first spot observation {first_time}')
+
+        if self.ewm_vol is None or self._ewm_vol_span != span:
             returns = np.log(self.spot_data['close']).diff()
-            self.ewm_vol = qis.compute_ewm_vol(data=returns, span=span, af=24.0 * 365.0)
-        idx = self.ewm_vol.index.get_indexer([value_time], method='ffill')
-        vol = self.ewm_vol.iloc[idx].to_numpy()[0]
-        return vol
+            self.ewm_vol = qis.compute_ewm_vol(data=returns,
+                                               span=span,
+                                               annualize=True,
+                                               annualization_factor=24.0 * 365.0)
+            self._ewm_vol_span = span
+        idx = self.ewm_vol.index.get_indexer([value_time], method='ffill')[0]
+        return float(self.ewm_vol.iloc[idx])
 
     @classmethod
     def reduce(cls, obj: ChainTs, contracts: List[str]) -> ChainTs:

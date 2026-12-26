@@ -1,8 +1,11 @@
 """Regression checks for slice boundaries, panel lookups and provider directories."""
 
 import os
+from collections.abc import Callable
 from dataclasses import replace
 
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -78,3 +81,66 @@ def test_empty_slices_are_silent(chain: oca.SlicesChain, capsys: pytest.CaptureF
     assert empty.get_put_slice().empty
     assert empty.get_joint_slice().empty
     assert capsys.readouterr().out == ''
+
+
+def test_ewm_vol_at_or_before_requested_time() -> None:
+    """Check annualised hourly volatility, including the first return and changes of span."""
+    k = np.arange(400)
+    index = pd.date_range('2026-01-05 00:00',
+                          periods=400,
+                          freq='h',
+                          tz='UTC')
+    close = 100.0 * np.exp(0.01 * np.sin(0.37 * k) + 0.0005 * k)
+    data = oca.OptionsDataDFs(chain_ts=oca.generate_simulated_options_data().chain_ts,
+                              spot_data=pd.DataFrame({'close': close}, index=index),
+                              ticker='SYNTH')
+
+    last = pytest.approx(0.24936372780382376, abs=1e-10)
+    middle = pytest.approx(0.26103853012560674, abs=1e-10)
+    assert data.get_ewm_vol(value_time=index[-1]) == last
+    assert data.get_ewm_vol(value_time=index[200]) == middle
+    assert data.get_ewm_vol(value_time=index[200] + pd.Timedelta(minutes=30)) == middle
+    assert data.get_ewm_vol(value_time=index[-1] + pd.Timedelta(days=3)) == last
+    assert np.isnan(data.get_ewm_vol(value_time=index[0]))
+    assert data.get_ewm_vol(value_time=index[-1],
+                            span=24) == pytest.approx(0.2459369503951142, abs=1e-10)
+    assert data.get_ewm_vol(value_time=index[-1],
+                            span=168) == last
+
+    before = index[0] - pd.Timedelta(hours=1)
+    with pytest.raises(ValueError) as error:
+        data.get_ewm_vol(value_time=before)
+    assert str(before) in str(error.value)
+    assert str(index[0]) in str(error.value)
+
+
+@pytest.mark.parametrize(('plot', 'bars'), [
+    (oca.SlicesChain.plot_total_oi_in_maturity, 6),
+    (oca.SlicesChain.plot_total_oi_in_strikes, 10),
+])
+@pytest.mark.parametrize(('is_usd', 'legend'), [
+    (False, ['Puts total = 13,200', 'Calls total = 26,400']),
+    (True, ['Puts total = 1,320,764', 'Calls total = 2,641,528']),
+])
+def test_open_interest_totals(plot: Callable[..., None],
+                              bars: int,
+                              is_usd: bool,
+                              legend: list[str]) -> None:
+    """Distinguish puts from calls in the legend for both contract and USD totals."""
+    panel = oca.generate_simulated_options_data()
+    quotes = panel.chain_ts.copy()
+    quotes.loc[quotes['optiontype'] == 'C', 'open_interest'] *= 2
+    data = oca.OptionsDataDFs(chain_ts=quotes,
+                              spot_data=panel.spot_data,
+                              ticker=panel.ticker)
+    chain = oca.create_chain_at_time(options_data=data,
+                                     value_time=data.get_timeindex()[0])
+    fig, ax = plt.subplots()
+    try:
+        plot(chain,
+             is_usd=is_usd,
+             ax=ax)
+        assert [text.get_text() for text in ax.get_legend().get_texts()] == legend
+        assert len(ax.patches) == bars
+    finally:
+        plt.close(fig)

@@ -44,6 +44,9 @@ and empty call, put and joint slices no longer print messages.
 
 ### Fixed
 
+- `ChainTs.get_ewm_vol` annualises hourly volatility, refreshes it when the span changes and rejects times before the first observation.
+- `SlicesChain.plot_total_oi_in_maturity` and `SlicesChain.plot_total_oi_in_strikes` read put and call totals by label on pandas 3.
+- `test_provider_defaults_derive_from_central_resource_path` and `test_normalized_cache_defaults_use_the_central_cache_path` check provider paths with `os.sep`.
 - `ExpirySlice.get_mid_bid_ask` returns the midpoint times the USD multiplier when both
   quotes are finite and uses the mark otherwise.
 - `ChainTs.get_time_slice` and `ExpirySlice` use `np.isin` on current NumPy.
