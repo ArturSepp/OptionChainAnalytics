@@ -21,6 +21,7 @@ applies the identical reconstruction path directly to bounded source rows.
 Neither the licensed source files nor normalized caches are distributed.
 """
 
+import os
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional, Union
 
@@ -40,8 +41,8 @@ from option_chain_analytics.data.cache import (
 )
 from option_chain_analytics.option_chain import SliceColumn
 
-CBOE_FILES_LOCAL_PATH = f"{lp.get_resource_path()}cboe_options\\"
-CBOE_CACHE_LOCAL_PATH = f"{lp.get_cache_path()}cboe_options\\"
+CBOE_FILES_LOCAL_PATH = f"{lp.get_resource_path()}cboe_options{os.sep}"
+CBOE_CACHE_LOCAL_PATH = f"{lp.get_cache_path()}cboe_options{os.sep}"
 
 CBOE_CACHE_FORMAT = NORMALIZED_OPTIONS_CACHE_FORMAT
 CBOE_CACHE_SCHEMA_VERSION = NORMALIZED_OPTIONS_CACHE_SCHEMA_VERSION

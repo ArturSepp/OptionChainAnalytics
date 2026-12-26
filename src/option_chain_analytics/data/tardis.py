@@ -13,6 +13,7 @@ backward-filled, or future spot observation is substituted. Raw archives and
 derived caches are local research data and are never distributed with OCA.
 """
 
+import os
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional, Union
 
@@ -32,8 +33,8 @@ from option_chain_analytics.data.cache import (
 )
 from option_chain_analytics.option_chain import SliceColumn
 
-TARDIS_FILES_LOCAL_PATH = f"{lp.get_resource_path()}tardis\\"
-TARDIS_EOD_CACHE_LOCAL_PATH = f"{lp.get_cache_path()}tardis\\"
+TARDIS_FILES_LOCAL_PATH = f"{lp.get_resource_path()}tardis{os.sep}"
+TARDIS_EOD_CACHE_LOCAL_PATH = f"{lp.get_cache_path()}tardis{os.sep}"
 
 TARDIS_EOD_CACHE_FORMAT = NORMALIZED_OPTIONS_CACHE_FORMAT
 TARDIS_EOD_CACHE_SCHEMA_VERSION = NORMALIZED_OPTIONS_CACHE_SCHEMA_VERSION

@@ -16,6 +16,7 @@ The module owns reusable software only. Raw responses and appended histories
 remain private files below OCA's configured resource directory and are never
 included in the distribution.
 """
+import os
 from typing import Any, Dict, List, Literal, Union
 
 import pandas as pd
@@ -28,7 +29,7 @@ from option_chain_analytics.conventions import TIME_FMT, compute_time_to_maturit
 # internal
 from option_chain_analytics.option_chain import SliceColumn
 
-DERIBIT_LOCAL_PATH = f"{lp.get_resource_path()}deribit\\"
+DERIBIT_LOCAL_PATH = f"{lp.get_resource_path()}deribit{os.sep}"
 
 
 def get_deribit_local_file_path(current_time: pd.Timestamp,

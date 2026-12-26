@@ -9,6 +9,14 @@ EXPIRY_DATE_FORMAT = '%d%b%Y'
 SECONDS_PER_DAY = 24*60*60  # hours, minute, seconds
 
 
+class ExecutionPriceType(Enum):
+    """Select the mark, the finite bid/ask midpoint or the quoted trading side."""
+
+    MARK = 1
+    MID = 2
+    BID_ASK = 3
+
+
 class NearestStrikeOnGrid(Enum):
     """
     for selection of strikes
@@ -27,20 +35,6 @@ class StrikeSelection(Enum):
 
 
 def compute_time_to_maturity(maturity_time: pd.Timestamp,
-                             value_time: pd.Timestamp,
-                             is_floor_at_zero: bool = True,
-                             af: float = 365
-                             ) -> float:
-    """
-    return annualised difference between mat_date and value_time
-    """
-    ttm = (maturity_time - value_time).total_seconds() / (af*SECONDS_PER_DAY)
-    if is_floor_at_zero and ttm < 0.0:
-        ttm = 0.0
-    return ttm
-
-
-def compute_days_to_maturity(maturity_time: pd.Timestamp,
                              value_time: pd.Timestamp,
                              is_floor_at_zero: bool = True,
                              af: float = 365

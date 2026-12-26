@@ -3,7 +3,7 @@
 ``OCA_DATA_PATH``, ``OCA_CACHE_PATH``, and ``OCA_OUTPUT_PATH`` may override
 the source-checkout defaults. Returned strings are absolute and include a
 trailing platform separator so provider subdirectories can follow the
-established QIS-style ``f"{lp.get_resource_path()}provider\\"`` convention.
+``f"{lp.get_resource_path()}provider{os.sep}"`` convention.
 """
 
 import os

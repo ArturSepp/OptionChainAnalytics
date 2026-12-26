@@ -101,7 +101,7 @@ class ChainTs:
 
     def get_time_slice(self,
                        timestamp: pd.Timestamp,
-                       contracts: List[str] = None,
+                       contracts: Optional[List[str]] = None,
                        time_selection: Literal['exact', 'previous'] = 'exact',
                        ) -> pd.DataFrame:
         """
@@ -109,6 +109,20 @@ class ChainTs:
 
         ``previous`` selects the latest observation at or before ``timestamp``. It
         never selects a future observation, preserving the no-look-ahead contract.
+
+        Parameters
+        ----------
+        timestamp : pandas.Timestamp
+            Requested observation time.
+        contracts : list of str, optional
+            Restrict the result to these identifiers in source order.
+        time_selection : {'exact', 'previous'}
+            Match the timestamp exactly or use the latest available observation.
+
+        Returns
+        -------
+        pandas.DataFrame
+            First quote per contract at the selected time, or an empty frame.
         """
         if time_selection not in ('exact', 'previous'):
             raise ValueError(f'unsupported time_selection={time_selection!r}')
@@ -130,7 +144,7 @@ class ChainTs:
             df = df.loc[~df.index.duplicated(keep='first')]
 
             if contracts is not None:
-                df = df.iloc[np.in1d(df.index, contracts, assume_unique=False), :]
+                df = df.iloc[np.isin(df.index, contracts, assume_unique=False), :]
         else:
             # print(f"no slice data for {timestamp}")
             df = pd.DataFrame()
@@ -152,20 +166,27 @@ class ChainTs:
         return value
 
     def get_spot_and_perp_price(self,
-                                value_time: pd.Timestamp = None,
-                                index: Union[pd.DatetimeIndex, pd.Index] = None
+                                value_time: Optional[pd.Timestamp] = None,
+                                index: Optional[Union[pd.DatetimeIndex, pd.Index]] = None
                                 ) -> Tuple[Union[float, pd.Series], Union[float, pd.Series]]:
-        """
-        specific for cryptocurrency data where both spot and perp prices are used:
-        spot_price is the spot price
-        perp_mark_price is the mark price of the futures
+        """Return the spot close and perpetual mark in source price units.
+
+        Parameters
+        ----------
+        value_time : pandas.Timestamp, optional
+            Exact observation time. A missing time raises KeyError.
+        index : pandas.Index, optional
+            Forward-fill to this index when value_time is omitted.
+
+        Returns
+        -------
+        tuple
+            Spot and perpetual prices as two floats at one time, otherwise two series.
         """
         value = self.spot_data[['close', 'mark_price']]
         if value_time is not None:
-            if value_time in value.index:
-                value = value[value_time]
-            else:
-                raise KeyError(f"in get_spot_price {value_time} not in {value.index}")
+            row = value.loc[value_time]
+            return float(row['close']), float(row['mark_price'])
         elif index is not None:
             value = value.reindex(index=index, method='ffill').ffill()
 

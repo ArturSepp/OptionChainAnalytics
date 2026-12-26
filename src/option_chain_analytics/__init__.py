@@ -2,6 +2,7 @@
 """Point-in-time option-chain containers and reconstruction analytics."""
 
 from option_chain_analytics.conventions import (
+    ExecutionPriceType,
     NearestStrikeOnGrid,
     StrikeSelection,
     compute_time_to_maturity,
@@ -62,6 +63,7 @@ def __getattr__(name: str):
 __all__ = [
     *_HISTORY,
     'DataSource',
+    'ExecutionPriceType',
     'ExpirySlice',
     'FXSmileQuote',
     'FuturesChainTs',

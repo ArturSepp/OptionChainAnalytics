@@ -20,6 +20,7 @@ from numba.typed import List
 
 # analytics
 from option_chain_analytics.conventions import (
+    ExecutionPriceType,
     NearestStrikeOnGrid,
     StrikeSelection,
     compute_time_to_maturity,
@@ -96,14 +97,13 @@ class ExpirySlice:
     undelying_data: pd.Series  # data of the underlying asset with index ensisted in UnderlyingColumn
     is_force_all_columns_data: bool = False  # make sure that options_df contains all required columns
 
-    def __post_init__(self):
-
+    def __post_init__(self) -> None:
+        """Check required columns when requested and index each option side by strike."""
         if self.is_force_all_columns_data:
-            ALL_COLUMNS = list(x.value for x in SliceColumn)
-            all_options_col = np.all(np.in1d(self.options_df.columns, ALL_COLUMNS, assume_unique=True))
-            if not all_options_col:
-                raise ValueError(f"missing column data "
-                                 f"{self.options_df.columns[np.in1d(self.options_df.columns, ALL_COLUMNS, assume_unique=True)]}")
+            required = np.array([column.value for column in SliceColumn])
+            missing = required[~np.isin(required, self.options_df.columns)]
+            if missing.size:
+                raise ValueError(f"missing column data {missing.tolist()}")
 
         self.expiry_id = self.undelying_data[UnderlyingColumn.EXPIRY_ID]
         self.value_time = self.undelying_data[UnderlyingColumn.VALUE_TIME]
@@ -153,18 +153,10 @@ class ExpirySlice:
         return self.options_df[SliceColumn.ASK_PRICE].multiply(self.options_df[SliceColumn.USD_MULTIPLIER])
 
     def get_mid_bid_ask(self) -> pd.Series:
-        """
-        mid_price = contract_data[SliceColumn.MARK_PRICE]
-        we take mid if both bid and ask exists, otherwise we take mid
-        """
-        mark_price = self.options_df[SliceColumn.MARK_PRICE].to_numpy()
-        bid_price = self.options_df[SliceColumn.BID_PRICE].to_numpy()
-        ask_price = self.options_df[SliceColumn.ASK_PRICE].to_numpy()
-        mid_price = pd.Series(np.where(np.logical_and(np.isnan(bid_price == False), np.isnan(ask_price == False)),
-                                       0.5 * (bid_price + ask_price),
-                                       mark_price),
-                              index=self.options_df.index)
-        return mid_price.multiply(self.options_df[SliceColumn.USD_MULTIPLIER])
+        """Return (bid + ask) / 2 times the USD multiplier, using the mark for a non-finite side."""
+        midpoint = _select_execution_price(contract_data=self.options_df,
+                                           execution_price_type=ExecutionPriceType.MID)
+        return midpoint.multiply(self.options_df[SliceColumn.USD_MULTIPLIER])
 
     def get_call_slice(self,
                        is_filtered: bool = True,
@@ -172,6 +164,22 @@ class ExpirySlice:
                        max_call_strike: float = None,
                        index_by_contract: bool = False
                        ) -> pd.DataFrame:
+        """Return calls within the inclusive strike bounds.
+
+        Parameters
+        ----------
+        is_filtered : bool
+            Require positive bid, ask, mark and forward and non-missing bid, ask and mark IV.
+        min_call_strike, max_call_strike : float, optional
+            Lower and upper strike in underlying price units.
+        index_by_contract : bool
+            Index non-empty results by contract instead of strike.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Matching calls in ascending strike order.
+        """
         if is_filtered:
             df = get_clean_slice(df=self.calls)
         else:
@@ -180,8 +188,6 @@ class ExpirySlice:
             df = df.loc[df[SliceColumn.STRIKE] >= min_call_strike, :]
         if max_call_strike is not None:
             df = df.loc[df[SliceColumn.STRIKE] <= max_call_strike, :]
-        if df.empty:
-            print(f"empty slice call data at {self.expiry_id} on {self.value_time}")
         if not df.empty and index_by_contract is True:
             df = df.set_index(SliceColumn.CONTRACT, drop=False)
         return df
@@ -193,6 +199,24 @@ class ExpirySlice:
                       min_put_strike: Optional[float] = None,
                       delta_floor: Optional[float] = None
                       ) -> pd.DataFrame:
+        """Return puts within the inclusive strike bounds.
+
+        Parameters
+        ----------
+        is_filtered : bool
+            Require positive bid, ask, mark and forward and non-missing bid, ask and mark IV.
+        min_put_strike, max_put_strike : float, optional
+            Lower and upper strike in underlying price units.
+        index_by_contract : bool
+            Index non-empty results by contract instead of strike.
+        delta_floor : float, optional
+            Keep puts with signed delta at or below this value.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Matching puts in ascending strike order.
+        """
         if is_filtered:
             df = get_clean_slice(df=self.puts)
         else:
@@ -203,8 +227,6 @@ class ExpirySlice:
             df = df.loc[df[SliceColumn.STRIKE] >= min_put_strike, :]
         if delta_floor is not None:
             df = df.loc[df[SliceColumn.DELTA] <= delta_floor, :]
-        if df.empty:
-            print(f"empty slice put data at {self.expiry_id} on {self.value_time}")
         if not df.empty and index_by_contract is True:
             df = df.set_index(SliceColumn.CONTRACT, drop=False)
         return df
@@ -219,15 +241,33 @@ class ExpirySlice:
                         min_call_strike: Optional[float] = None,
                         forward_ref: float = None
                         ) -> pd.DataFrame:
-        """
-        get put/call ivols slice_t
+        """Join puts with K <= F to calls with K >= F, including both sides at equality.
+
+        Parameters
+        ----------
+        index_by_contract : bool
+            Use contract identifiers in place of strikes.
+        delta_bounds : tuple of float, optional
+            Maximum put and minimum call delta. Either bound may be None.
+        is_filtered : bool
+            Apply the clean quote filter before joining.
+        min_put_strike, max_put_strike : float, optional
+            Inclusive put limits. An explicit maximum replaces the forward cut.
+        max_call_strike, min_call_strike : float, optional
+            Inclusive call limits. An explicit minimum replaces the forward cut.
+        forward_ref : float, optional
+            Reference F in strike units. A missing or zero reference uses the slice forward.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Put rows followed by call rows, empty if either initial wing is empty.
         """
         put_wing = self.get_put_slice(index_by_contract=index_by_contract, is_filtered=is_filtered,
                                       max_put_strike=max_put_strike, min_put_strike=min_put_strike)
         call_wing = self.get_call_slice(index_by_contract=index_by_contract, is_filtered=is_filtered,
                                         min_call_strike=min_call_strike, max_call_strike=max_call_strike)
         if put_wing.empty or call_wing.empty:
-            print(f"empty joint slice at {self.expiry_id} on {self.value_time}")
             joint_slice = pd.DataFrame()
         else:
             forward_ref = forward_ref or self.forward
@@ -469,10 +509,24 @@ class SlicesChain:
         return slice_ids
 
     def get_next_slice_after_date(self, mat_date: pd.Timestamp) -> str:
+        """Find the first maturity at or after the date, capped at the last expiry.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp
+            Target maturity time, compared in ACT/365 years from the chain time.
+
+        Returns
+        -------
+        str
+            Slice identifier. An empty chain raises ValueError.
+        """
+        if not self.expiry_maturities:
+            raise ValueError(f"empty chain at {self.value_time!r} has no expiry for {mat_date!r}")
         ttm = compute_time_to_maturity(maturity_time=mat_date, value_time=self.value_time)
         a = np.array(list(self.expiry_maturities.values()))
         idx = np.searchsorted(a=a, v=ttm, side='left')
-        return list(self.expiry_maturities.keys())[idx]
+        return list(self.expiry_maturities)[min(idx, len(a) - 1)]
 
     def get_atm_call_id(self,
                         mat_date: pd.Timestamp = None,
@@ -591,24 +645,41 @@ class SlicesChain:
                                      contract: str,
                                      size: float,
                                      is_trade_at_bid_ask: bool = True,
-                                     is_usd: bool = False
+                                     is_usd: bool = False,
+                                     execution_price_type: Optional[ExecutionPriceType] = None
                                      ) -> Tuple[float, float]:
-        contract_data = self.options_df.loc[contract, :]
-        mid_price = contract_data[SliceColumn.MARK_PRICE]
-        if is_trade_at_bid_ask:
-            if size > 0.0:
-                execution_price = contract_data[SliceColumn.ASK_PRICE]
-            else:
-                execution_price = contract_data[SliceColumn.BID_PRICE]
-        else:
-            execution_price = mid_price
-        slippage = np.abs(execution_price-mid_price)
+        """Price one contract and measure absolute slippage from its mark.
 
+        Parameters
+        ----------
+        contract : str
+            Contract identifier in the chain.
+        size : float
+            Signed quantity. Positive trades buy at the ask under BID_ASK.
+        is_trade_at_bid_ask : bool
+            Use BID_ASK by default, or MARK if false.
+        is_usd : bool
+            Multiply both results by the USD multiplier.
+        execution_price_type : ExecutionPriceType, optional
+            Overrides the flag. MID uses (bid + ask) / 2 when both are finite, else the mark.
+
+        Returns
+        -------
+        tuple of float
+            Price P and |P - mark| per unit in the quote currency or USD.
+        """
+        if execution_price_type is None:
+            execution_price_type = ExecutionPriceType.BID_ASK if is_trade_at_bid_ask else ExecutionPriceType.MARK
+        data = self.options_df.loc[[contract]]
+        price = _select_execution_price(contract_data=data,
+                                        execution_price_type=execution_price_type,
+                                        num_contracts=size).iloc[0]
+        slippage = np.abs(price - data[SliceColumn.MARK_PRICE].iloc[0])
         if is_usd:
-            execution_price *= contract_data[SliceColumn.USD_MULTIPLIER]
-            slippage *= contract_data[SliceColumn.USD_MULTIPLIER]
-
-        return execution_price, slippage
+            multiplier = data[SliceColumn.USD_MULTIPLIER].iloc[0]
+            price *= multiplier
+            slippage *= multiplier
+        return price, slippage
 
     def generate_delta_vol_matrix(self,
                                   value_time: pd.Timestamp,
@@ -949,45 +1020,96 @@ def get_flat_vol_expiry_slice(forward: float = 1750.0,
     return ExpirySlice(undelying_data=undelying_data, options_df=options)
 
 
-def get_contract_execution_price(contract_data: pd.DataFrame,
-                                 num_contracts: pd.Series,
-                                 is_trade_at_bid_ask: bool = False,
-                                 traded_premium_charge: float = None
-                                 ) -> Tuple[pd.Series, pd.Series, pd.Series, pd.Series]:
-    """
-    compute the execution price from contract data
-    """
-    # align
-    contract_data = contract_data.loc[num_contracts.index, :]
+def _select_execution_price(contract_data: pd.DataFrame,
+                            execution_price_type: ExecutionPriceType,
+                            num_contracts: Optional[Union[float, pd.Series]] = None
+                            ) -> pd.Series:
+    """Select a price per unit in quote currency before charges.
 
-    mark_price = contract_data[SliceColumn.MARK_PRICE].to_numpy()
+    Parameters
+    ----------
+    contract_data : pandas.DataFrame
+        Quotes aligned to the trade order.
+    execution_price_type : ExecutionPriceType
+        MARK, MID or BID_ASK.
+    num_contracts : float or pandas.Series, optional
+        Signed trade quantities required for BID_ASK.
+
+    Returns
+    -------
+    pandas.Series
+        Mark, finite midpoint (bid + ask) / 2 with mark fallback, or ask for buys and bid otherwise.
+    """
+    if not isinstance(execution_price_type, ExecutionPriceType):
+        raise ValueError(f"invalid execution_price_type={execution_price_type!r}")
+    if execution_price_type is ExecutionPriceType.MARK:
+        return contract_data[SliceColumn.MARK_PRICE].rename(None)
     bid_price = contract_data[SliceColumn.BID_PRICE].to_numpy()
     ask_price = contract_data[SliceColumn.ASK_PRICE].to_numpy()
-
-    # mid_price = contract_data[SliceColumn.MARK_PRICE]
-    # we take mid if both bid and ask exists, otherwise we take mid
-    mid_price = pd.Series(np.where(np.logical_and(np.isnan(bid_price==False), np.isnan(ask_price==False)),
-                                   0.5*(bid_price+ask_price),
-                                   mark_price),
-                          index=contract_data.index)
-
-    if is_trade_at_bid_ask:
-        execution_price_coin = pd.Series(np.where(np.greater(num_contracts.to_numpy(), 0.0),
-                                                  ask_price,
-                                                  bid_price),
-                                         index=contract_data.index)
+    if execution_price_type is ExecutionPriceType.MID:
+        quoted = np.isfinite(bid_price) & np.isfinite(ask_price)
+        price = np.where(quoted, 0.5 * (bid_price + ask_price), contract_data[SliceColumn.MARK_PRICE])
     else:
-        execution_price_coin = mid_price
+        if num_contracts is None:
+            raise ValueError(f"BID_ASK requires signed quantities, got {num_contracts!r}")
+        price = np.where(np.greater(num_contracts, 0.0), ask_price, bid_price)
+    return pd.Series(price, index=contract_data.index)
+
+
+def get_contract_execution_price(contract_data: pd.DataFrame,
+                                 num_contracts: pd.Series,
+                                 is_trade_at_bid_ask: Optional[bool] = None,
+                                 traded_premium_charge: Optional[float] = None,
+                                 execution_price_type: Optional[ExecutionPriceType] = None
+                                 ) -> Tuple[pd.Series, pd.Series, pd.Series, pd.Series]:
+    """Compute unit execution prices and absolute slippage from the mark.
+
+    Parameters
+    ----------
+    contract_data : pandas.DataFrame
+        Quotes and USD multipliers indexed by contract.
+    num_contracts : pandas.Series
+        Signed quantities indexed by contract, in the desired output order.
+    is_trade_at_bid_ask : bool, optional
+        Legacy flag. True selects BID_ASK and false selects MARK. If both selectors
+        are supplied they must agree.
+    traded_premium_charge : float, optional
+        Fraction c applied after selection. Multiply by 1 + c for buys or 1 - c otherwise.
+    execution_price_type : ExecutionPriceType, optional
+        MARK by default. MID uses (bid + ask) / 2 for finite quotes and the mark
+        otherwise. BID_ASK uses the ask for positive quantities and the bid otherwise.
+        A missing trading side stays NaN.
+
+    Returns
+    -------
+    tuple of pandas.Series
+        Charged price P in quote units and USD, then |P - mark| in quote units
+        and USD. Conversion multiplies by usd_multiplier, excluding contract size.
+    """
+    if not isinstance(contract_data, pd.DataFrame) or not isinstance(num_contracts, pd.Series):
+        raise ValueError(f"expected a quote frame and quantity series, got {type(contract_data)!r}, {type(num_contracts)!r}")
+    if is_trade_at_bid_ask is not None:
+        if not isinstance(is_trade_at_bid_ask, (bool, np.bool_)):
+            raise ValueError(f"invalid is_trade_at_bid_ask={is_trade_at_bid_ask!r}")
+        legacy = ExecutionPriceType.BID_ASK if is_trade_at_bid_ask else ExecutionPriceType.MARK
+        if execution_price_type is not None and execution_price_type is not legacy:
+            raise ValueError(f"is_trade_at_bid_ask={is_trade_at_bid_ask!r} conflicts with "
+                             f"execution_price_type={execution_price_type!r}")
+        execution_price_type = legacy
+    elif execution_price_type is None:
+        execution_price_type = ExecutionPriceType.MARK
+
+    contract_data = contract_data.loc[num_contracts.index, :]
+    execution_price_coin = _select_execution_price(contract_data=contract_data,
+                                                   execution_price_type=execution_price_type,
+                                                   num_contracts=num_contracts)
     if traded_premium_charge is not None:
-        # for buys increase, for sell decrease
-        execution_price_coin = pd.Series(np.where(np.greater(num_contracts.to_numpy(), 0.0),
-                                                  execution_price_coin*(1.0+traded_premium_charge),  #  buy at higher price
-                                                  execution_price_coin*(1.0-traded_premium_charge)),  # sell at lower price
+        execution_price_coin = pd.Series(np.where(num_contracts.to_numpy() > 0.0,
+                                                  execution_price_coin * (1.0 + traded_premium_charge),
+                                                  execution_price_coin * (1.0 - traded_premium_charge)),
                                          index=contract_data.index)
 
-    slippage_coin = np.abs(execution_price_coin - mid_price)
-
+    slippage_coin = np.abs(execution_price_coin - contract_data[SliceColumn.MARK_PRICE])
     execution_price_usd = execution_price_coin * contract_data[SliceColumn.USD_MULTIPLIER]
     slippage_usd = slippage_coin * contract_data[SliceColumn.USD_MULTIPLIER]
-
     return execution_price_coin, execution_price_usd, slippage_coin, slippage_usd

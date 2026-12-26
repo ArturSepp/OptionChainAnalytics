@@ -14,6 +14,32 @@ All notable public changes to OptionChainAnalytics are recorded here.
 - Plan contiguous four-week Deribit downloads with `HistoryRequest.hourly_windows`.
   The `option_candles` route archives hourly BTC and ETH inverse option OHLC and volume separately from trades.
 
+- Select a quote with `ExecutionPriceType.MARK`, `MID` or `BID_ASK`.
+
+### Changed
+
+- `get_contract_execution_price` takes `execution_price_type`. The legacy flag defaults to
+  `None` and omitting both selects the mark. Explicit selectors must agree.
+- `SlicesChain.get_contract_execution_price` accepts the same policy as an override
+  and still defaults to the trading side.
+
+### Fixed
+
+- `ExpirySlice.get_mid_bid_ask` returns the midpoint times the USD multiplier when both
+  quotes are finite and uses the mark otherwise.
+- `ChainTs.get_time_slice` and `ExpirySlice` use `np.isin` on current NumPy.
+  Strict slices check for missing required columns and allow extra columns.
+- CBOE, Tardis and Deribit default directories end in the platform separator.
+- `SlicesChain.get_next_slice_after_date` returns the last identifier beyond the final
+  expiry and raises `ValueError` for an empty chain.
+- `ChainTs.get_spot_and_perp_price` returns both prices at the requested time.
+- `ExpirySlice.get_call_slice`, `get_put_slice` and `get_joint_slice` return empty
+  frames silently.
+
+### Removed
+
+- `conventions.compute_days_to_maturity` returned years. Use `compute_time_to_maturity` for years.
+
 ## [6.2.0] - 2026-12-21
 
 ### Added
