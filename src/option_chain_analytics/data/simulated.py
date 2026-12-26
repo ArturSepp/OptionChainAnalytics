@@ -180,3 +180,93 @@ def generate_simulated_options_data(
     spot_data.index.name = SliceColumn.EXCHANGE_TIME.value
     spot_data.attrs['source'] = 'deterministic_simulation'
     return OptionsDataDFs(chain_ts=chain_ts, spot_data=spot_data, ticker=ticker)
+
+
+def generate_simulated_options_history(
+    ticker: str = 'SYNTH',
+    value_times: Sequence[pd.Timestamp] | None = None,
+    expiries: Sequence[pd.Timestamp] | None = None,
+    strike_multipliers: Sequence[float] = tuple(np.linspace(0.72, 1.28, 17)),
+    term_slope: float = 0.035,
+) -> OptionsDataDFs:
+    """Generate a deterministic history with a separate strike grid at each observation.
+
+    For observation number i starting at zero, the spot in price units is
+    S = 100 exp(0.0009 i + 0.018 sin(i / 4.8) - 0.009 cos(i / 8)).
+    Decimal base volatility is 0.225 + 0.018 sin(i / 5.2) + 0.010 cos(i / 2.8)
+    and skew per unit log-strike is -0.22 - 0.045 sin(i / 6.5) + 0.018 cos(i / 3.7).
+    Each observation uses only its own inputs.
+
+    Parameters
+    ----------
+    ticker : str
+        Synthetic symbol, converted to upper case.
+    value_times : sequence of pandas.Timestamp, optional
+        Increasing observation times. Defaults to 42 business days from 5 January 2026 at 21:00 UTC.
+    expiries : sequence of pandas.Timestamp, optional
+        Increasing expiry times. Defaults to Fridays from 9 January to 17 April 2026 at 21:00 UTC.
+        Naive timestamps on either grid are interpreted as UTC.
+    strike_multipliers : sequence of float
+        Positive ratios K / S, by default 17 equally spaced values from 0.72 to 1.28.
+    term_slope : float
+        Decimal volatility added per square root of a year to the simulated smile.
+
+    Returns
+    -------
+    OptionsDataDFs
+        Long-form option observations and aligned spot closes in UTC.
+    """
+    if not isinstance(ticker, str) or not ticker.strip():
+        raise ValueError(f"expected a non-empty ticker, got {ticker!r}")
+    ticker = ticker.upper()
+    multipliers = np.asarray(strike_multipliers, dtype=float)
+    if multipliers.ndim != 1 or not multipliers.size or not np.all(np.isfinite(multipliers) & (multipliers > 0)):
+        raise ValueError(f"expected positive finite strike multipliers, got {strike_multipliers!r}")
+    if not np.isfinite(term_slope):
+        raise ValueError(f"expected a finite term_slope, got {term_slope!r}")
+    if value_times is None:
+        value_times = pd.date_range(start='2026-01-05 21:00:00',
+                                    periods=42,
+                                    freq='B',
+                                    tz='UTC')
+    if expiries is None:
+        expiries = pd.date_range(start='2026-01-09 21:00:00',
+                                 end='2026-04-17 21:00:00',
+                                 freq='7D',
+                                 tz='UTC')
+    value_times = _as_utc_index(value_times, name='value_times')
+    expiries = _as_utc_index(expiries, name='expiries')
+    if value_times[-1] >= expiries[-1]:
+        raise ValueError(f"no live expiry at {value_times[-1]!r}, last expiry is {expiries[-1]!r}")
+    day_number = np.arange(len(value_times), dtype=float)
+    spot_prices = 100.0 * np.exp(
+        0.0009 * day_number
+        + 0.018 * np.sin(day_number / 4.8)
+        - 0.009 * np.cos(day_number / 8.0)
+    )
+
+    panels: list[pd.DataFrame] = []
+    spots: list[pd.DataFrame] = []
+    for index, (value_time, spot_price) in enumerate(zip(value_times, spot_prices)):
+        base_vol = 0.225 + 0.018 * np.sin(index / 5.2) + 0.010 * np.cos(index / 2.8)
+        skew = -0.22 - 0.045 * np.sin(index / 6.5) + 0.018 * np.cos(index / 3.7)
+        daily_data = generate_simulated_options_data(
+            ticker=ticker,
+            value_times=(value_time,),
+            expiries=expiries,
+            spot_prices=(float(spot_price),),
+            strike_multipliers=multipliers,
+            base_vol=float(base_vol),
+            skew=float(skew),
+            term_slope=term_slope,
+        )
+        panels.append(daily_data.chain_ts)
+        spots.append(daily_data.spot_data)
+
+    chain_ts = pd.concat(panels, ignore_index=True)
+    chain_ts.attrs['source'] = 'deterministic_simulation'
+    spot_data = pd.concat(spots).sort_index()
+    spot_data.attrs['source'] = 'deterministic_simulation'
+    return OptionsDataDFs(chain_ts=chain_ts,
+                          spot_data=spot_data,
+                          ticker=ticker)

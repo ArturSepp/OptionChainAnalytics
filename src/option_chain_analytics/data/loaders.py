@@ -1,18 +1,18 @@
-"""Small compatibility dispatcher across OCA's provider-specific adapters.
+"""Load option panels through a provider-specific adapter.
 
-New code should normally import the owning provider module directly—for example
-``option_chain_analytics.data.cboe`` for SPX/VIX data. ``DataSource`` and
-``ts_data_loader_wrapper`` remain available at the package root for downstream
-research code that selects a feed at runtime.
+``load_options_data`` is the entry point. ``ts_data_loader_wrapper`` returns the
+constructor payload for existing callers.
 
 The dispatcher performs lazy imports. Importing the OCA package therefore does
 not initialize an authenticated client, access the network, or require optional
-provider libraries. Every successful branch returns keyword arguments accepted
+provider libraries. Each adapter returns keyword arguments accepted
 by :class:`~option_chain_analytics.option_data.OptionsDataDFs`.
 """
 
 from enum import Enum
 from typing import Any, Dict
+
+from option_chain_analytics.option_data import OptionsDataDFs
 
 
 class DataSource(Enum):
@@ -29,6 +29,35 @@ class DataSource(Enum):
     CBOE_LOCAL = 3
     THETADATA_EOD = 4
     TARDIS_EOD_LOCAL = 5
+
+
+def load_options_data(data_source: DataSource,
+                      ticker: str,
+                      **kwargs: Any
+                      ) -> OptionsDataDFs:
+    """Load a provider's observations and aligned spot prices into a panel.
+
+    Parameters
+    ----------
+    data_source : DataSource
+        Provider adapter to call.
+    ticker : str
+        Symbol or option root understood by the provider.
+    **kwargs : Any
+        Arguments forwarded unchanged to the adapter, such as date bounds or cache paths.
+
+    Returns
+    -------
+    OptionsDataDFs
+        Normalised panel with provider price units and UTC observation times.
+    """
+    if not isinstance(data_source, DataSource):
+        raise ValueError(f"expected a DataSource member, got {data_source!r}")
+    if not isinstance(ticker, str) or not ticker.strip():
+        raise ValueError(f"expected a non-empty ticker, got {ticker!r}")
+    return OptionsDataDFs(**ts_data_loader_wrapper(data_source=data_source,
+                                                   ticker=ticker,
+                                                   **kwargs))
 
 
 def ts_data_loader_wrapper(data_source: DataSource = DataSource.TARDIS_LOCAL,

@@ -6,10 +6,14 @@ not require credentials or provider-specific dependencies.
 
 from typing import Any
 
-from option_chain_analytics.data.simulated import generate_simulated_options_data
+from option_chain_analytics.data.simulated import (
+    generate_simulated_options_data,
+    generate_simulated_options_history,
+)
 
 __all__ = [
     'generate_simulated_options_data',
+    'generate_simulated_options_history',
     'build_thetadata_eod_cache',
     'load_thetadata_eod_cache',
     'load_thetadata_eod_options_data',

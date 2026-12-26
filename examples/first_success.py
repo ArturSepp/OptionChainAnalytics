@@ -12,8 +12,6 @@ from option_chain_analytics import (
     NearestStrikeOnGrid,
     create_chain_at_time,
     generate_simulated_options_data,
-)
-from option_chain_analytics.utils.roll_maturities import (
     RollMaturitySelection,
     get_roll_maturity_slices_at_value_time,
 )

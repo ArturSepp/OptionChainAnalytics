@@ -8,9 +8,12 @@ from option_chain_analytics.conventions import (
     compute_time_to_maturity,
     mat_to_timestamp,
 )
-from option_chain_analytics.data.loaders import DataSource, ts_data_loader_wrapper
+from option_chain_analytics.data.loaders import DataSource, load_options_data, ts_data_loader_wrapper
 from option_chain_analytics.data.fx_smile import FXSmileQuote, fx_smile_to_options_data
-from option_chain_analytics.data.simulated import generate_simulated_options_data
+from option_chain_analytics.data.simulated import (
+    generate_simulated_options_data,
+    generate_simulated_options_history,
+)
 from option_chain_analytics.data.thetadata import (
     load_thetadata_eod_options_data,
     load_thetadata_eod_options_timeseries,
@@ -24,6 +27,7 @@ from option_chain_analytics.option_chain import (
     ExpirySlice,
     SliceColumn,
     SlicesChain,
+    find_contract_from_strike_or_delta,
     get_contract_execution_price,
 )
 from option_chain_analytics.option_data import FuturesChainTs, OptionsDataDFs
@@ -38,6 +42,11 @@ from option_chain_analytics.diagnostics import (
 from option_chain_analytics.utils.portfolio_payoff import (
     compute_option_portfolio_dt,
     compute_portfolio_payoff,
+)
+from option_chain_analytics.utils.roll_maturities import (
+    RollMaturitySelection,
+    generate_roll_maturities,
+    get_roll_maturity_slices_at_value_time,
 )
 from option_chain_analytics.visuals.chain_report import run_chain_report
 from option_chain_analytics.visuals.slices import plot_slice_open_interest, plot_slice_vols
@@ -85,8 +94,14 @@ __all__ = [
     'reconstruct_with_diagnostics',
     'plot_quote_diagnostics',
     'generate_simulated_options_data',
+    'generate_simulated_options_history',
     'fx_smile_to_options_data',
+    'find_contract_from_strike_or_delta',
     'get_contract_execution_price',
+    'RollMaturitySelection',
+    'generate_roll_maturities',
+    'get_roll_maturity_slices_at_value_time',
+    'load_options_data',
     'load_thetadata_eod_options_data',
     'load_thetadata_eod_cache',
     'load_thetadata_eod_options_timeseries',

@@ -38,18 +38,15 @@ assert atm_vol > 0.0
 `NearestStrikeOnGrid.BELOW` means the grid strike below the target and `ABOVE` means the grid strike
 above the target. Tests lock this convention because the legacy implementation once inverted it.
 
-For calendar selection, use the roll helper:
+From 6.3.0, import the calendar roll helpers from the package root.
 
 ```python
-from option_chain_analytics.utils.roll_maturities import (
-    RollMaturitySelection,
-    get_roll_maturity_slices_at_value_time,
-)
+import option_chain_analytics as oca
 
-roll_ids = get_roll_maturity_slices_at_value_time(
+roll_ids = oca.get_roll_maturity_slices_at_value_time(
     options_data,
     value_time,
-    maturity_selection=RollMaturitySelection.WEEKLY_FRIDAY,
+    maturity_selection=oca.RollMaturitySelection.WEEKLY_FRIDAY,
     is_apply_open_interest_filter=False,
     hour_offset=8,
 )

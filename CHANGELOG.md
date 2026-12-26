@@ -14,6 +14,10 @@ All notable public changes to OptionChainAnalytics are recorded here.
 - Plan contiguous four-week Deribit downloads with `HistoryRequest.hourly_windows`.
   The `option_candles` route archives hourly BTC and ETH inverse option OHLC and volume separately from trades.
 
+- Load a provider panel with `load_options_data` or create a deterministic daily panel with
+  `generate_simulated_options_history`.
+- Import `RollMaturitySelection`, `generate_roll_maturities`,
+  `get_roll_maturity_slices_at_value_time` and `find_contract_from_strike_or_delta` at the package root.
 - Select a quote with `ExecutionPriceType.MARK`, `MID` or `BID_ASK`.
 
 ### Changed

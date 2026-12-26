@@ -26,67 +26,11 @@ from matplotlib.figure import Figure
 from option_chain_analytics import (
     OptionsDataDFs,
     create_chain_timeseries,
-    generate_simulated_options_data,
+    generate_simulated_options_history,
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIRECTORY = REPOSITORY_ROOT / 'docs' / '_static' / 'readme'
-
-
-def build_simulated_options_history() -> OptionsDataDFs:
-    """Create a deterministic daily history with changing volatility and skew.
-
-    Each observation is generated independently using only information assigned to
-    that date. Combining the observations produces the same long-form schema as a
-    normalized provider cache without introducing a rolling estimate or look-ahead.
-
-    Returns
-    -------
-    OptionsDataDFs
-        Synthetic EOD observations and aligned spot prices for ``SYNTH``.
-    """
-    value_times = pd.date_range(
-        start='2026-01-05 21:00:00',
-        periods=42,
-        freq='B',
-        tz='UTC',
-    )
-    expiries = pd.date_range(
-        start='2026-01-09 21:00:00',
-        end='2026-04-17 21:00:00',
-        freq='7D',
-        tz='UTC',
-    )
-    day_number = np.arange(len(value_times), dtype=float)
-    spot_prices = 100.0 * np.exp(
-        0.0009 * day_number
-        + 0.018 * np.sin(day_number / 4.8)
-        - 0.009 * np.cos(day_number / 8.0)
-    )
-
-    panels: list[pd.DataFrame] = []
-    spots: list[pd.DataFrame] = []
-    for index, (value_time, spot_price) in enumerate(zip(value_times, spot_prices)):
-        base_vol = 0.225 + 0.018 * np.sin(index / 5.2) + 0.010 * np.cos(index / 2.8)
-        skew = -0.22 - 0.045 * np.sin(index / 6.5) + 0.018 * np.cos(index / 3.7)
-        daily_data = generate_simulated_options_data(
-            ticker='SYNTH',
-            value_times=(value_time,),
-            expiries=expiries,
-            spot_prices=(float(spot_price),),
-            strike_multipliers=np.linspace(0.72, 1.28, 17),
-            base_vol=float(base_vol),
-            skew=float(skew),
-            term_slope=0.035,
-        )
-        panels.append(daily_data.chain_ts)
-        spots.append(daily_data.spot_data)
-
-    chain_ts = pd.concat(panels, ignore_index=True)
-    chain_ts.attrs['source'] = 'deterministic_simulation'
-    spot_data = pd.concat(spots).sort_index()
-    spot_data.attrs['source'] = 'deterministic_simulation'
-    return OptionsDataDFs(chain_ts=chain_ts, spot_data=spot_data, ticker='SYNTH')
 
 
 def extract_rolling_metrics(
@@ -214,7 +158,7 @@ def generate_readme_figures(output_directory: Path = OUTPUT_DIRECTORY) -> tuple[
     tuple[pathlib.Path, pathlib.Path]
         ATM-volatility and skew image paths, respectively.
     """
-    options_data = build_simulated_options_history()
+    options_data = generate_simulated_options_history()
     metrics = extract_rolling_metrics(options_data)
     output_directory.mkdir(parents=True, exist_ok=True)
 
