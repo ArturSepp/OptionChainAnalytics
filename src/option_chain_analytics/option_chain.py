@@ -1031,7 +1031,7 @@ class SlicesChain:
         Returns
         -------
         tuple of float
-            Price P and |P - mark| per unit in the quote currency or USD.
+            Price P and ``|P - mark|`` per unit in the quote currency or USD.
         """
         if execution_price_type is None:
             execution_price_type = ExecutionPriceType.BID_ASK if is_trade_at_bid_ask else ExecutionPriceType.MARK
@@ -1521,7 +1521,7 @@ def get_contract_execution_price(contract_data: pd.DataFrame,
     Returns
     -------
     tuple of pandas.Series
-        Charged price P in quote units and USD, then |P - mark| in quote units
+        Charged price P in quote units and USD, then ``|P - mark|`` in quote units
         and USD. Conversion multiplies by usd_multiplier, excluding contract size.
     """
     if not isinstance(contract_data, pd.DataFrame) or not isinstance(num_contracts, pd.Series):

@@ -16,7 +16,27 @@ Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalyt
 
 Reconstruct a synthetic option chain at its first observation, read the front
 expiry's at-the-money (ATM) strike and implied volatility, and select the weekly
-roll expiry. With the package installed, run this from the repository root:
+roll expiry. The offline workflow has a verified support floor of
+**option-chain-analytics 5.3.0** on Python 3.12. Install the core package with
+`pip install option-chain-analytics`. The following example needs no checkout.
+The comments round volatility and skew to four decimal places.
+
+```python
+import option_chain_analytics as oca
+
+options_data = oca.generate_simulated_options_data()
+value_time = options_data.get_timeindex()[0]
+chain = oca.create_chain_at_time(options_data=options_data, value_time=value_time)
+front_id = next(iter(chain.expiry_slices))
+print(list(chain.expiry_slices))                        # ['12Jan2024', '19Jan2024', '16Feb2024']
+print(chain.get_atm_vol(slice_id=front_id))             # 0.2057
+print(chain.get_skew(slice_id=front_id, delta=0.25))    # -0.12
+```
+
+## Run the repository example
+
+From a matching source checkout, run the script below. The current script imports
+the roll helpers from the package root, available from 6.3.0.
 
 ```console
 python examples/first_success.py
@@ -37,32 +57,15 @@ The Black-Scholes-Merton fixture generates calls and puts at five strikes for
 each of three expiries and includes two observation times with aligned spot prices.
 The calculation runs offline without a provider account.
 
-## Reproducible released workflow
-
-The tested support floor for this first-use workflow is **option-chain-analytics 5.3.0** on
-Python 3.12. This is a verified floor, not the historical introduction version. The commands
-below pin release **6.0.2** and its matching immutable script. Install core without extras; save
-and run the existing package-owned script in a working directory outside synchronized folders:
-
-```powershell
-python -m pip install "option-chain-analytics==6.0.2"
-python -c "from importlib.metadata import version; import option_chain_analytics as p; print(version('option-chain-analytics')); print(p.__file__)"
-Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/ArturSepp/OptionChainAnalytics/e5f4309dda17a3fc33c728b7ec709bedb9fcb3d3/examples/first_success.py' -OutFile first_success.py
-python first_success.py
-```
-
-Installation and saving the script need internet access; the calculation below runs offline.
-Measure installation separately from execution, and allow any first Numba compilation to finish.
-No universal time-to-first-result is promised.
+## Observation time and versions
 
 The example uses exact observation-time selection. See the
 [point-in-time rules](point_in_time.md) for selecting the previous observation and
 the [data-sources guide](data_sources.md) for empirical inputs.
 
-[Stable documentation](https://optionchainanalytics.readthedocs.io/en/stable/) is the release channel;
-[latest](https://optionchainanalytics.readthedocs.io/en/latest/) follows main and may include unreleased changes. Check the build's
-source version; a stable alias is not proof of the latest PyPI upload. Existing figures,
-results and conventions below remain the canonical example's contract.
+[Stable documentation](https://optionchainanalytics.readthedocs.io/en/stable/) follows the release channel.
+[Latest documentation](https://optionchainanalytics.readthedocs.io/en/latest/) follows main and may include
+unreleased changes. Check the version shown in the build.
 
 ## Python source
 

@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import fields, is_dataclass
 from enum import Enum
 import inspect
+from pathlib import Path
 import re
 from collections.abc import Callable
 
@@ -75,3 +76,9 @@ def test_query_methods(cls: type) -> None:
             continue
         assert method.__doc__ and method.__doc__.strip(), f'{cls.__name__}.{name}'
         _check_signature(method, inspect.cleandoc(method.__doc__), method=True)
+
+
+def test_api_page_covers_core_names() -> None:
+    page = (Path(__file__).resolve().parents[1] / 'docs' / 'api.md').read_text(encoding='utf-8')
+    documented = re.findall(r'^\.\. auto(?:class|function):: (\w+)$', page, re.MULTILINE)
+    assert documented == NAMES

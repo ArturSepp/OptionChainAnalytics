@@ -23,7 +23,7 @@ release = tomllib.loads(
 )["project"]["version"]
 version = ".".join(release.split(".")[:2])
 
-extensions = ['myst_parser']
+extensions = ['myst_parser', 'sphinx.ext.autodoc', 'sphinx.ext.napoleon']
 myst_enable_extensions = ['dollarmath']
 source_suffix = {'.rst': 'restructuredtext', '.md': 'markdown'}
 exclude_patterns = ['_build']

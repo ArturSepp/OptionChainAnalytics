@@ -30,11 +30,22 @@ separately under the relevant provider's terms.
 
 ## Canonical data catalogue and storage
 
-Raw provider inputs and normalized option caches have separate roots. OCA resolves raw data from
-`OCA_DATA_PATH` and normalized caches from `OCA_CACHE_PATH`; when unset, a source checkout uses its
-ignored `data/` and `resources/` directories. Code must use
-`option_chain_analytics.local_path.get_resource_path()` and `get_cache_path()` rather than embed a
-workstation path.
+From 6.3.0, use `oca.load_options_data` to construct a panel from a `DataSource`.
+The loader forwards provider arguments and returns `OptionsDataDFs`.
+Existing callers can still use `ts_data_loader_wrapper` for the constructor dictionary.
+For example, with the CBOE extra and local SPX inputs, run
+
+```python
+import option_chain_analytics as oca
+
+options_data = oca.load_options_data(data_source=oca.DataSource.CBOE_LOCAL, ticker='SPX')
+```
+
+Set `OCA_DATA_PATH`, `OCA_CACHE_PATH` and `OCA_OUTPUT_PATH` to override the raw data,
+normalised cache and output roots. With a pip installation the defaults are
+`data/`, `resources/` and `outputs/` under the working directory. A source
+checkout uses those directories under the repository root. Inspect them with
+`get_resource_path()`, `get_cache_path()` and `get_output_path()` in `option_chain_analytics.local_path`.
 
 ```text
 <OCA_DATA_PATH>/
@@ -62,10 +73,11 @@ The following catalogue is the supported path from stored data to `OptionsDataDF
 
 | Data | Canonical storage path | Loader | Container construction |
 |---|---|---|---|
-| CBOE SPX/VIX EOD | `$OCA_CACHE_PATH/cboe_options/{spx,vix}_options_oca.parquet` | `load_local_cboe_options_data` | `OptionsDataDFs(**payload)` |
-| Tardis BTC/ETH EOD | `$OCA_CACHE_PATH/tardis/{btc,eth}_options_oca.parquet` | `load_local_tardis_eod_options_data` | `OptionsDataDFs(**payload)` |
-| Tardis BTC/ETH hourly | provider files under `$OCA_DATA_PATH/tardis/` | `DataSource.TARDIS_LOCAL` | `OptionsDataDFs(**payload)` |
-| Deribit BTC/ETH snapshots | provider files under `$OCA_DATA_PATH/deribit/` | `DataSource.DERIBIT_LOCAL` | `OptionsDataDFs(**payload)` |
+| CBOE SPX/VIX EOD | `$OCA_CACHE_PATH/cboe_options/{spx,vix}_options_oca.parquet` | `DataSource.CBOE_LOCAL` | `oca.load_options_data(oca.DataSource.CBOE_LOCAL, 'SPX')` |
+| Tardis BTC/ETH EOD | `$OCA_CACHE_PATH/tardis/{btc,eth}_options_oca.parquet` | `DataSource.TARDIS_EOD_LOCAL` | `oca.load_options_data(oca.DataSource.TARDIS_EOD_LOCAL, 'BTC')` |
+| Tardis BTC/ETH hourly | provider files under `$OCA_DATA_PATH/tardis/` | `DataSource.TARDIS_LOCAL` | `oca.load_options_data(oca.DataSource.TARDIS_LOCAL, 'BTC')` |
+| Deribit BTC/ETH snapshots | provider files under `$OCA_DATA_PATH/deribit/` | `DataSource.DERIBIT_LOCAL` | `oca.load_options_data(oca.DataSource.DERIBIT_LOCAL, 'BTC')` |
+| ThetaData equity/ETF retrieval | Authenticated EOD request | `DataSource.THETADATA_EOD` | `oca.load_options_data(oca.DataSource.THETADATA_EOD, ticker, **request)` with provider arguments |
 | ThetaData equity/ETF EOD | `$OCA_CACHE_PATH/thetadata_options/<ticker>/` | `load_thetadata_eod_cache` | loader returns `OptionsDataDFs` |
 | ThetaData ETF EOD backtests (up to 400 DTE) | `$OCA_CACHE_PATH/thetadata_options_backtest/` when configured to the shared cache root | `load_thetadata_eod_cache` | loader returns `OptionsDataDFs` |
 | Deterministic fixture | no storage; generated in memory | `generate_simulated_options_data` | loader returns `OptionsDataDFs` |
@@ -279,7 +291,7 @@ responses and are never distributed by OCA.
 
 ## Synchronized ThetaData ETF snapshots
 
-The 6.1.0 development checkout provides `examples/build_thetadata_synchronized_etf.py`
+Since 6.1.0, OCA provides `examples/build_thetadata_synchronized_etf.py`
 for SPY, HYG, TLT and GLD. It builds national best bid and offer (NBBO) snapshots for
 each completed trading session at 15:55 New York time, or five minutes before an early
 close. Naive provider timestamps are interpreted in New York time and stored in UTC.
@@ -312,7 +324,7 @@ describes provider prerequisites, commands and resumable output layout.
 
 ## Adjusted XLF contracts
 
-The 6.1.0 development checkout includes two helpers in
+Since 6.1.0, OCA includes two helpers in
 `option_chain_analytics.data.occ_xlf` for the 19 September 2016 Financial Select
 Sector SPDR Fund distribution. Pass the original option ID and opening session to
 `xlf_contract_at_session(contract, opened_on, session)`. A position opened before
@@ -345,7 +357,7 @@ between the cached quotes and a separately sourced deliverable valuation.
 
 ## FX broker smiles
 
-In the OCA 6.1.0 development checkout, `fx_smile_to_options_data(quotes)` accepts one or more
+Since OCA 6.1.0, `fx_smile_to_options_data(quotes)` accepts one or more
 `FXSmileQuote` records for a single currency pair. Each record supplies dated
 spot and forward rates in quote currency per base unit, the domestic delivery
 discount factor, expiry time, ATM implied volatility, and the 10- and 25-delta

@@ -33,9 +33,10 @@ examples](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/examples/R
 state the data prerequisite, network behavior, and output of every runnable script. Cache-first
 SPY workflows make no request after the local ThetaData cache has been built.
 
-The 6.1.0 development checkout also covers [synchronized ETF quotes](data_sources.md#synchronized-thetadata-etf-snapshots)
+Since 6.1.0, OCA supports [synchronised ETF quotes](data_sources.md#synchronized-thetadata-etf-snapshots)
 and [the 2016 XLF contract adjustment](data_sources.md#adjusted-xlf-contracts).
-For released 6.0.2 usage, see the [tagged source guides](https://github.com/ArturSepp/OptionChainAnalytics/tree/v6.0.2/docs).
+For [rolled ATM volatility and skew](queries.md) from 6.3.0, see the [API reference](api.md).
+Use the [StochVolModels adapter](stochvolmodels.md) for calibration.
 
 For observed-data diagnostics, start with [quote quality and exact-time parity](quote_diagnostics.md).
 Its [workflow table](quote_diagnostics.md#choose-a-diagnostic-workflow) distinguishes packaged
@@ -58,5 +59,7 @@ quote_diagnostics
 queries
 data_sources
 deribit_history
+stochvolmodels
+api
 comparison
 ```

@@ -5,26 +5,25 @@
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
 
-Every example is runnable with deterministic data, a standardized local cache, or explicit
-provider access. Run the scripts from the source checkout. For released usage, use the
-[tagged 6.0.2 examples](https://github.com/ArturSepp/OptionChainAnalytics/tree/v6.0.2/examples)
-with OCA 6.0.2. Rows marked **Development** use the 6.1.0 checkout. Vendor data and
-credentials stay in private local storage.
+Run these scripts from a source checkout with the corresponding package version.
+The offline first example has a verified workflow support floor of 5.3.0.
+The current script uses package-root roll helpers from 6.3.0.
+Keep provider data and credentials in private local storage.
 
 | Example | Data required | Network | Result |
 |---|---|---:|---|
 | `deribit_history.py` | Simulated inverse call and put prints | No | Eight estimated option rows, IVs and source times. See the [guide](../docs/deribit_history.md). |
 | `first_success.py` | None; generated deterministic panel | No | Reconstructed chain, ATM volatility, and roll selection |
-| `fx_smile_bloomberg.py` (Development) | Bloomberg Desktop or a saved EUR/USD snapshot | Only with `--fetch` | Five-pillar FX mid-IV grids for 1M, 2M, 3M, 6M and 1Y from broker ATM, risk reversals and market strangles |
+| `fx_smile_bloomberg.py` | Bloomberg Desktop or a saved EUR/USD snapshot | Only with `--fetch` | Five-pillar FX mid-IV grids for 1M, 2M, 3M, 6M and 1Y from broker ATM, risk reversals and market strangles |
 | `quote_diagnostics.py` | None; generated panel with explicit injected defects | No | Quote quality, parity, source-row exclusions and optional diagnostic figure |
 | `retrospective_freshness.py` | None; generated deterministic inventory | No | Repository-only calibration-frozen event-age/asynchrony policy, separate from receipt availability and exact-time parity |
 | `parity_attribution.py` | None; generated panel with an asynchronous leg | No | Repository-only exact-pair attribution and recovery from original records; optional original-forward comparison remains separate from qualification |
 | `fetch_thetadata_eod.py` | None by default; ThetaData account with `--live` | Optional | ATM volatility and/or 25-delta skew for one expiry |
 | `build_thetadata_eod_cache.py` | Authenticated ThetaData account | Yes | Resumable monthly EOD partitions and one loaded `OptionsDataDFs` |
-| `build_thetadata_synchronized_etf.py` (Development) | ThetaData Stocks Standard and Options Standard, or higher | Yes | Cutoff-aligned SPY, HYG, TLT and GLD stock and option NBBO parquet with audit manifests |
-| `fetch_hyg_quote_audit.py` (Development) | ThetaData EOD access and a date CSV | Yes | Dated HYG option and stock reports for quote-quality comparison |
-| `fetch_hyg_intraday_quotes.py` (Development) | Entitled ThetaData account and a New York session schedule | Yes | HYG option or stock NBBO snapshots with a file-hash manifest |
-| `fetch_gld_study_inputs.py` (Development) | ThetaData EOD access and a date CSV | Yes | Dated GLD option and stock reports, with availability and file hashes |
+| `build_thetadata_synchronized_etf.py` | ThetaData Stocks Standard and Options Standard, or higher | Yes | Cutoff-aligned SPY, HYG, TLT and GLD stock and option NBBO parquet with audit manifests |
+| `fetch_hyg_quote_audit.py` | ThetaData EOD access and a date CSV | Yes | Dated HYG option and stock reports for quote-quality comparison |
+| `fetch_hyg_intraday_quotes.py` | Entitled ThetaData account and a New York session schedule | Yes | HYG option or stock NBBO snapshots with a file-hash manifest |
+| `fetch_gld_study_inputs.py` | ThetaData EOD access and a date CSV | Yes | Dated GLD option and stock reports, with availability and file hashes |
 | `fetch_thetadata_atm_timeseries.py` | Local ThetaData cache by default; `--live` is optional | No by default | Rolling ATM-volatility or skew plot |
 | `run_chain_report.py` | Local ThetaData cache | No | Multi-expiry PDF chain report |
 
