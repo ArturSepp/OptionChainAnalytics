@@ -222,6 +222,30 @@ def build_thetadata_eod_cache(
     Existing compatible partitions are skipped. The default location is
     ``$OCA_CACHE_PATH/thetadata_options/<ticker>/`` and the default end date is
     yesterday, compatible with ThetaData's free delayed access.
+
+    Parameters
+    ----------
+    ticker : str
+        US option root.
+    start_date, end_date : date or str
+        Inclusive report dates. A missing end date uses yesterday.
+    output_dir : str or pathlib.Path, optional
+        Override the cache destination.
+    min_dte, max_dte : int
+        Inclusive days-to-expiry limits in calendar days.
+    strike_range : int, optional
+        Provider strike range. None requests all strikes.
+    liquidity_threshold : float
+        Maximum relative bid/ask spread as a fraction.
+    overwrite : bool
+        Rebuild requested partitions even when compatible files exist.
+    client : object, optional
+        Configured ThetaData client for the authenticated requests.
+
+    Returns
+    -------
+    pathlib.Path
+        Root of the monthly cache.
     """
     ticker = ticker.strip().upper()
     report_start = _as_date(start_date, 'start_date')
@@ -391,6 +415,18 @@ def load_thetadata_eod_cache(
     bounds are read. A manifest with spot_policy="unavailable" explicitly
     permits a quote-only cache, with an empty spot panel and missing spot
     prices in its option rows.
+
+    Parameters
+    ----------
+    cache_root : str or pathlib.Path
+        Directory containing the cache manifest and monthly partitions.
+    start_date, end_date : date or str, optional
+        Inclusive report-date limits. Omitted limits leave that end unrestricted.
+
+    Returns
+    -------
+    OptionsDataDFs
+        Normalised option rows and the available spot observations.
     """
     report_start = _as_date(start_date, 'start_date') if start_date is not None else None
     report_end = _as_date(end_date, 'end_date') if end_date is not None else None

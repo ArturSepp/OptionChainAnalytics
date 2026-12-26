@@ -1,7 +1,24 @@
-"""
-Option chain is a dataclass including
-    options_df as pd.Dataframe with all traded options
-    undelying_data: pd.Series is the data for the underlying
+"""Query one expiry with ExpirySlice or a point-in-time collection with SlicesChain.
+
+SliceColumn identifies premiums in feed units, decimal implied volatility (IV)
+and time to maturity in years. Multiplying a premium by usd_multiplier gives
+the USD price per unit. Contract size is separate. Reconstruction uses the
+open-interest weighted forward F = sum(OI_i F_i) / sum(OI_i), or the mean
+of available forwards when all weights are missing or zero.
+
+A clean row has positive bid, ask, mark and forward and non-missing bid,
+ask and mark IVs. The default joint grid joins puts with strike K <= F to
+calls with K >= F. NEAREST chooses minimum distance (upper on ties).
+MAX_OI compares the two neighbours around the left insertion point and
+chooses the upper on equal interest. BELOW and ABOVE use strict neighbours
+where possible and clamp to the endpoints.
+
+At-the-money (ATM) volatility averages the available call and put mark IVs.
+The slice defaults to MAX_OI and the chain to NEAREST for this volatility.
+Skew is (IV_call(delta) - IV_put(-delta)) / ln(K_call / K_put).
+Execution uses the mark, the finite midpoint (bid + ask) / 2 with mark
+fallback, or the ask for buys and bid otherwise. Slippage is the absolute
+difference from the mark after any charge. Strategy accounting lives downstream.
 """
 
 from __future__ import annotations  # to allow class method annotations
@@ -28,9 +45,12 @@ from option_chain_analytics.conventions import (
 
 
 class SliceColumn(str, Enum):
-    """
-    mandatory columns for calls and puts dataframes
-    for crypto inverse options, mark_price is in units of underlying and usd_multiplier = forward_price
+    """Name the normalised contract fields in column order.
+
+    Exchange and expiry times are UTC. Maturity is in years and implied
+    volatilities are decimals. Premiums use feed units, including index points
+    or underlying coin. Multiply by usd_multiplier for USD per unit and by
+    contract_size separately for a contract value.
     """
     # comes from data set
     CONTRACT = 'contract'  # string
@@ -90,8 +110,21 @@ def get_clean_slice(df: pd.DataFrame) -> pd.DataFrame:
 
 @dataclass
 class ExpirySlice:
-    """
-    dataclass for call and puts options data per expiry
+    """Index one expiry's calls and puts by strike.
+
+    Within each side, sort by strike and keep the last duplicate. The clean
+    filter requires positive bid, ask, mark and forward and non-missing bid,
+    ask and mark IVs. The default joint slice includes puts at K <= F and calls
+    at K >= F. Here K is strike and F is the supplied expiry forward.
+
+    Parameters
+    ----------
+    options_df : pandas.DataFrame
+        Contract rows for this expiry in SliceColumn units.
+    undelying_data : pandas.Series
+        Expiry identifier, times, forward and maturity in years.
+    is_force_all_columns_data : bool
+        Require every SliceColumn value, allowing additional source columns.
     """
     options_df: pd.DataFrame  # set of call and put options data with columns enlisted in SliceColumn
     undelying_data: pd.Series  # data of the underlying asset with index ensisted in UnderlyingColumn
@@ -120,6 +153,7 @@ class ExpirySlice:
         self.puts = self.puts.loc[~self.puts.index.duplicated(keep='last')]  # exclude dublicates
 
     def print(self) -> None:
+        """Print the expiry, observation time, forward, calls and puts."""
         print(f"expiry_id={self.expiry_id},\n"
               f"future_price={self.forward},\n"
               f"value_time={self.value_time},\n"
@@ -128,6 +162,18 @@ class ExpirySlice:
         print(f"puts=\n{self.puts}")
 
     def get_options_df(self, contracts: Optional[List[str]] = None) -> pd.DataFrame:
+        """Copy the quotes and index them by contract, retaining the identifier column.
+
+        Parameters
+        ----------
+        contracts : list of str, optional
+            Select these contracts in the supplied order.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Contract rows in the original quote units.
+        """
         options_df = self.options_df.copy()
         options_df = options_df.set_index(SliceColumn.CONTRACT, drop=False)
         if contracts is not None:
@@ -135,21 +181,19 @@ class ExpirySlice:
         return options_df
 
     def get_future_price(self) -> float:
+        """Return the supplied expiry forward in underlying price units."""
         return self.forward
 
     def get_ttm(self) -> float:
+        """Return time to expiry in years."""
         return self.ttm
 
     def get_usd_mark(self) -> pd.Series:
-        """
-        for coined options mark_price is in BTC/ETH, multiply by underlying future price
-        """
+        """Return mark_price times usd_multiplier in USD per unit."""
         return self.options_df[SliceColumn.MARK_PRICE].multiply(self.options_df[SliceColumn.USD_MULTIPLIER])
 
     def get_usd_ask(self) -> pd.Series:
-        """
-        for coined options mark_price is in BTC/ETH, multiply by underlying future price
-        """
+        """Return ask_price times usd_multiplier in USD per unit."""
         return self.options_df[SliceColumn.ASK_PRICE].multiply(self.options_df[SliceColumn.USD_MULTIPLIER])
 
     def get_mid_bid_ask(self) -> pd.Series:
@@ -295,8 +339,23 @@ class ExpirySlice:
                               is_filtered: bool = True,
                               drop_same_deltas: bool = True  # in delta space deep oot options end up with same delta
                               ) -> Tuple[Optional[pd.DataFrame], Optional[pd.Series]]:
-        """
-        get vols from the slice
+        """Extract the decimal bid, mark and ask IVs of the joint slice.
+
+        Parameters
+        ----------
+        is_delta_space : bool
+            Index by signed delta instead of strike.
+        delta_bounds : tuple of float, optional
+            Maximum put delta and minimum call delta.
+        is_filtered : bool
+            Apply the clean quote filter before combining wings.
+        drop_same_deltas : bool
+            In delta space round to four decimals and keep the first row per rounded delta.
+
+        Returns
+        -------
+        tuple
+            IV frame and aligned strikes, or two None values for an empty slice.
         """
         df = self.get_joint_slice(delta_bounds=delta_bounds, is_filtered=is_filtered)
         if not df.empty:
@@ -322,6 +381,27 @@ class ExpirySlice:
                                  is_filtered: bool = True,
                                  vol_type: Literal[SliceColumn.BID_IV, SliceColumn.MARK_IV, SliceColumn.ASK_IV] = SliceColumn.ASK_IV
                                  ) -> Tuple[pd.Series, np.ndarray]:
+        """Return decimal IV and ln(index / F) for the joint slice.
+
+        The default index is strike K. In delta space the code uses signed delta
+        in place of K, so put entries can give invalid logarithms.
+
+        Parameters
+        ----------
+        is_delta_space : bool
+            Index by signed delta instead of strike.
+        delta_bounds : tuple of float, optional
+            Maximum put delta and minimum call delta.
+        is_filtered : bool
+            Apply the clean quote filter before combining wings.
+        vol_type : SliceColumn
+            IV column, default ASK_IV.
+
+        Returns
+        -------
+        tuple
+            IV series and dimensionless log ratios.
+        """
         df1, strikes = self.get_bid_mark_ask_vols(is_delta_space=is_delta_space,
                                                   delta_bounds=delta_bounds,
                                                   is_filtered=is_filtered)
@@ -330,6 +410,21 @@ class ExpirySlice:
         return vols, log_strikes
 
     def get_atm_vol(self, nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI) -> float:
+        """Return the mean of available ATM call and put mark IVs in decimal units.
+
+        With two sides, ATM = (IV_call + IV_put) / 2. Use the available side
+        when only one exists.
+
+        Parameters
+        ----------
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        float
+            Decimal volatility or NaN when neither side is available.
+        """
         contract_ids = (
             self.get_atm_call_id(nearest_strike_on_grid=nearest_strike_on_grid),
             self.get_atm_put_id(nearest_strike_on_grid=nearest_strike_on_grid),
@@ -347,6 +442,18 @@ class ExpirySlice:
     def get_atm_option_strike(self,
                               nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                               ) -> Optional[float]:
+        """Select the strike around the forward on the clean joint grid.
+
+        Parameters
+        ----------
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        float or None
+            Strike in underlying price units, or None on an empty grid.
+        """
         joint_slice = self.get_joint_slice(is_filtered=True)
         if not joint_slice.empty:
             a = joint_slice[SliceColumn.STRIKE].to_numpy()
@@ -381,12 +488,36 @@ class ExpirySlice:
         return option_slice.loc[target_strike, SliceColumn.CONTRACT]
 
     def get_atm_call_id(self, nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI) -> Optional[str]:
+        """Find the clean ATM call, using the nearest available strike on an asymmetric grid.
+
+        Parameters
+        ----------
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean call.
+        """
         return self._get_atm_contract_id(
             option_slice=self.get_call_slice(is_filtered=True),
             nearest_strike_on_grid=nearest_strike_on_grid,
         )
 
     def get_atm_put_id(self, nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI) -> Optional[str]:
+        """Find the clean ATM put, using the nearest available strike on an asymmetric grid.
+
+        Parameters
+        ----------
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean put.
+        """
         return self._get_atm_contract_id(
             option_slice=self.get_put_slice(is_filtered=True),
             nearest_strike_on_grid=nearest_strike_on_grid,
@@ -396,6 +527,20 @@ class ExpirySlice:
                              delta: float = -0.25,
                              nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                              ) -> Optional[float]:
+        """Select a clean put by signed delta.
+
+        Parameters
+        ----------
+        delta : float
+            Target put delta, default -0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        float or None
+            Strike in underlying price units, or None without a clean put.
+        """
         put_wing = self.get_put_slice(is_filtered=True)
         a = put_wing[SliceColumn.DELTA].to_numpy()
         if a.shape[0] > 0:
@@ -412,6 +557,20 @@ class ExpirySlice:
                                 delta: float = -0.25,
                                 nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                                 ) -> Optional[str]:
+        """Select a clean put by signed delta.
+
+        Parameters
+        ----------
+        delta : float
+            Target put delta, default -0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean put.
+        """
         strike = self.get_put_delta_strike(delta=delta, nearest_strike_on_grid=nearest_strike_on_grid)
         if strike is not None:
             return self.puts.loc[strike, SliceColumn.CONTRACT]
@@ -422,6 +581,20 @@ class ExpirySlice:
                               delta: float = 0.25,
                               nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                               ) -> Optional[float]:
+        """Select a clean call by signed delta.
+
+        Parameters
+        ----------
+        delta : float
+            Target call delta, default 0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        float or None
+            Strike in underlying price units, or None without a clean call.
+        """
         call_wing = self.get_call_slice(is_filtered=True)
         a = call_wing[SliceColumn.DELTA].to_numpy()
         if a.shape[0] > 0:
@@ -437,6 +610,20 @@ class ExpirySlice:
     def get_call_delta_option_id(self, delta: float = 0.25,
                                  nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                                  ) -> Optional[str]:
+        """Select a clean call by signed delta.
+
+        Parameters
+        ----------
+        delta : float
+            Target call delta, default 0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean call.
+        """
         strike = self.get_call_delta_strike(delta=delta, nearest_strike_on_grid=nearest_strike_on_grid)
         if strike is not None:
             return self.calls.loc[strike, SliceColumn.CONTRACT]
@@ -444,6 +631,7 @@ class ExpirySlice:
             return None
 
     def get_slice_open_interest(self) -> pd.DataFrame:
+        """Return open interest in contracts by strike, with P and C columns for puts and calls."""
         calls = self.calls[SliceColumn.OPEN_INTEREST].rename('C')
         puts = self.puts[SliceColumn.OPEN_INTEREST].rename('P')
         df = pd.concat([puts, calls], axis=1)
@@ -452,8 +640,22 @@ class ExpirySlice:
 
 @dataclass
 class SlicesChain:
-    """
-    collections of slices in time
+    """Query the expiry slices of one observed chain in ascending maturity order.
+
+    At reconstruction the slice forward is F = sum(OI_i F_i) / sum(OI_i)
+    with open interest OI. With missing or zero weights throughout, use the
+    unweighted mean of available forwards.
+
+    Parameters
+    ----------
+    options_df : pandas.DataFrame
+        Quotes indexed by contract identifier.
+    undelying_df : pandas.DataFrame
+        One row of underlying data per expiry identifier.
+    expiry_slices : dict of str to ExpirySlice
+        Slices keyed by maturity identifier.
+    value_time : pandas.Timestamp
+        Actual observation time, which can precede a scheduled query.
     """
     options_df: pd.DataFrame   # all options data index = all contracts, columns = SliceColumn
     undelying_df: pd.DataFrame   # spot, rate ttm index= slice ids, columns = UnderlyingColumn
@@ -469,16 +671,43 @@ class SlicesChain:
         self.expiry_times = {v.expiry_time: k for k, v in self.expiry_slices.items()}  # {expiry time: slice id}  # useful to find sices by maturity dates
 
     def print_slices_id(self) -> None:
+        """Print one identifier per expiry in maturity order."""
         for key in self.expiry_slices.keys():
             print(key)
 
     def get_expiry_slice(self, slice_id: str) -> ExpirySlice:
+        """Look up a slice by identifier, raising KeyError if absent.
+
+        Parameters
+        ----------
+        slice_id : str
+            Expiry identifier in the chain.
+
+        Returns
+        -------
+        ExpirySlice
+            The selected slice.
+        """
         if slice_id in self.expiry_slices.keys():
             return self.expiry_slices[slice_id]
         else:
             raise KeyError(f"{slice_id} not in {self.expiry_slices.keys()}")
 
     def get_slice_id_for_mat_date(self, mat_date: pd.Timestamp, is_normalized: bool = False) -> Optional[str]:
+        """Match an expiry time to its identifier.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp
+            Target maturity.
+        is_normalized : bool
+            Compare normalised dates after dropping timezone information.
+
+        Returns
+        -------
+        str or None
+            Matched identifier, or None for a missing expiry.
+        """
         if is_normalized:  # can find maturity without hour and tz info
             mat_date = mat_date.normalize().tz_convert(None)
             expiry_times = {k.normalize().tz_convert(None): v for k, v in self.expiry_times.items()}  # {expiry time: slice id}  # useful to find sices by maturity dates
@@ -493,6 +722,22 @@ class SlicesChain:
                                    is_apply_open_interest_filter: bool = False,
                                    is_normalized: bool = True  # does not depend on expiry date
                                    ) -> List[str]:
+        """Collect matching expiries in input order and omit missing dates.
+
+        Parameters
+        ----------
+        mat_dates : sequence of pandas.Timestamp
+            Target maturity dates.
+        is_apply_open_interest_filter : bool
+            Exclude empty clean joint slices and those below 1,000 contracts of total open interest.
+        is_normalized : bool
+            Match normalised dates by default. False requires exact expiry timestamps.
+
+        Returns
+        -------
+        list of str
+            Selected maturity identifiers.
+        """
         slice_ids = []
         for mat_date in mat_dates:
             slice_id = self.get_slice_id_for_mat_date(mat_date=mat_date, is_normalized=is_normalized)
@@ -533,6 +778,22 @@ class SlicesChain:
                         slice_id: str = None,
                         nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                         ) -> str:
+        """Find the clean ATM call, using the nearest available strike on an asymmetric grid.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean call.
+        """
         if slice_id is None and mat_date is None:
             raise ValueError("provide slice_id or mat_date")
         if slice_id is None:
@@ -545,6 +806,22 @@ class SlicesChain:
                        slice_id: str = None,
                        nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                        ) -> str:
+        """Find the clean ATM put, using the nearest available strike on an asymmetric grid.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean put.
+        """
         if slice_id is None and mat_date is None:
             raise ValueError("provide slice_id or mat_date")
         if slice_id is None:
@@ -557,6 +834,25 @@ class SlicesChain:
                     slice_id: str = None,
                     nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.NEAREST
                     ) -> Optional[float]:
+        """Return the mean of available ATM call and put mark IVs in decimal units.
+
+        With two sides, ATM = (IV_call + IV_put) / 2. Use the available side
+        when only one exists.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, NEAREST by default.
+
+        Returns
+        -------
+        float or None
+            Decimal volatility or None when neither side is available.
+        """
         atm_call_id = self.get_atm_call_id(mat_date=mat_date, slice_id=slice_id, nearest_strike_on_grid=nearest_strike_on_grid)
         atm_put_id = self.get_atm_put_id(mat_date=mat_date, slice_id=slice_id, nearest_strike_on_grid=nearest_strike_on_grid)
 
@@ -588,6 +884,27 @@ class SlicesChain:
                  nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.NEAREST,
                  delta: float = 0.25
                  ) -> Optional[float]:
+        """Return (IV_call(delta) - IV_put(-delta)) / ln(K_call / K_put).
+
+        The selected mark IVs are decimals and K denotes strike. Equal strikes
+        can give a non-finite result.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Delta grid rule, NEAREST by default.
+        delta : float
+            Absolute target delta, default 0.25.
+
+        Returns
+        -------
+        float or None
+            Decimal volatility per unit log-strike, or None if a leg is unavailable.
+        """
         delta_call_id = self.get_call_delta_option_id(mat_date=mat_date, slice_id=slice_id, delta=delta, nearest_strike_on_grid=nearest_strike_on_grid)
         delta_put_id = self.get_put_delta_option_id(mat_date=mat_date, slice_id=slice_id, delta=-delta, nearest_strike_on_grid=nearest_strike_on_grid)
 
@@ -615,6 +932,24 @@ class SlicesChain:
                                 delta: float = -0.25,
                                 nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                                 ) -> str:
+        """Select a clean put by signed delta.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        delta : float
+            Target put delta, default -0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean put.
+        """
         if slice_id is None and mat_date is None:
             raise ValueError("provide slice_id or mat_date")
         if slice_id is None:
@@ -624,6 +959,24 @@ class SlicesChain:
     def get_call_delta_option_id(self, mat_date: pd.Timestamp = None, slice_id: str = None, delta: float = 0.25,
                                  nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.MAX_OI
                                  ) -> Optional[str]:
+        """Select a clean call by signed delta.
+
+        Parameters
+        ----------
+        mat_date : pandas.Timestamp, optional
+            Exact maturity time when no identifier is supplied.
+        slice_id : str, optional
+            Expiry identifier, taking precedence over the date.
+        delta : float
+            Target call delta, default 0.25.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Grid selection rule, MAX_OI by default.
+
+        Returns
+        -------
+        str or None
+            Contract identifier, or None without a clean call.
+        """
         if slice_id is None and mat_date is None:
             raise ValueError("provide slice_id or mat_date")
         if slice_id is None:
@@ -631,6 +984,18 @@ class SlicesChain:
         return self.expiry_slices[slice_id].get_call_delta_option_id(delta=delta, nearest_strike_on_grid=nearest_strike_on_grid)
 
     def get_contract_data(self, contract: str) -> pd.Series:
+        """Look up a contract, keeping the last matching row if repeated.
+
+        Parameters
+        ----------
+        contract : str
+            Contract identifier in the chain index.
+
+        Returns
+        -------
+        pandas.Series
+            Contract data in SliceColumn units.
+        """
         if not isinstance(contract, str):
             raise ValueError("contract")
         contract_data = self.options_df.loc[contract, :]
@@ -687,8 +1052,27 @@ class SlicesChain:
                                   deltas: List[float] = (-0.10, -0.25, 0.50, 0.25, 0.10),
                                   nearest_strike_on_grid: NearestStrikeOnGrid = NearestStrikeOnGrid.ABOVE,
                                   ) -> Optional[DeltaVolMatrix]:
-        """
-        generate table snapshot of vol data: index= days, columns = deltas
+        """Sample mark IV, contracts, strikes, deltas and forwards on a tenor-by-delta grid.
+
+        Each target uses the first expiry on or after it, capped at the last expiry.
+        A tenor requires at least as many clean joint rows with absolute delta
+        of at least 0.1 as there are requested deltas.
+
+        Parameters
+        ----------
+        value_time : pandas.Timestamp
+            Origin for calendar offsets.
+        days_map : dict of str to int
+            Label and target days from the origin.
+        deltas : sequence of float
+            Signed targets, negative for puts and non-negative for calls.
+        nearest_strike_on_grid : NearestStrikeOnGrid
+            Delta selection rule, ABOVE by default.
+
+        Returns
+        -------
+        DeltaVolMatrix or None
+            Matrices with decimal IV, or None if no tenor qualifies.
         """
         strikes_matrix, option_ids_matrix, vols_matrix, deltas_matrix, underlying_prices_matrix = {}, {}, {}, {}, {}
         labels = {}
@@ -749,6 +1133,19 @@ class SlicesChain:
                                   ax: plt.Subplot = None,
                                   **kwargs
                                   ) -> None:
+        """Plot stacked put and call open interest by expiry.
+
+        Parameters
+        ----------
+        title : str, optional
+            Chart title.
+        is_usd : bool
+            Multiply contract counts by the corresponding slice forward before summing.
+        ax : matplotlib.axes.Axes, optional
+            Destination axes.
+        **kwargs : object
+            Extra arguments for the QIS bar chart.
+        """
         totals_by_mat = []
         for slice_id in self.expiry_slices.keys():
             eslice = self.expiry_slices[slice_id]
@@ -779,6 +1176,19 @@ class SlicesChain:
                                  ax: plt.Subplot = None,
                                  **kwargs
                                  ) -> None:
+        """Plot stacked put and call open interest by strike.
+
+        Parameters
+        ----------
+        title : str, optional
+            Chart title.
+        is_usd : bool
+            Multiply contract counts by the corresponding slice forward before summing.
+        ax : matplotlib.axes.Axes, optional
+            Destination axes.
+        **kwargs : object
+            Extra arguments for the QIS bar chart.
+        """
         calls_by_strike = {}
         puts_by_strike = {}
         for slice_id in self.expiry_slices.keys():
@@ -812,6 +1222,15 @@ class SlicesChain:
                       **kwargs)
 
     def save_joint_slices(self, file_name: str, local_path: str = "./") -> None:
+        """Save the clean joint slice for each expiry through the QIS Feather writer.
+
+        Parameters
+        ----------
+        file_name : str
+            Output name passed to the writer.
+        local_path : str
+            Destination directory, defaulting to the current directory.
+        """
         slice_dfs = {}
         for key, slite_t in self.expiry_slices.items():
             slice_dfs[key] = slite_t.get_joint_slice()
@@ -964,8 +1383,27 @@ def find_contract_from_strike_or_delta(chain: SlicesChain,
                                        nearest_strike_on_grid: NearestStrikeOnGrid = None,
                                        given_delta: float = None
                                        ) -> str:
-    """
-    find contract in the chain for a given slice for specified strike selection
+    """Select a contract at the forward or by signed delta.
+
+    Parameters
+    ----------
+    chain : SlicesChain
+        Observed chain.
+    slice_id : str
+        Expiry identifier.
+    option_type : str
+        P selects puts. Other values select calls.
+    strike_selection : StrikeSelection
+        ATM uses the forward and DELTA uses given_delta.
+    nearest_strike_on_grid : NearestStrikeOnGrid, optional
+        Grid rule. Passing None selects by distance.
+    given_delta : float, optional
+        Signed target for DELTA, negative for puts.
+
+    Returns
+    -------
+    str or None
+        Selected contract identifier, or None for a missing side.
     """
     if strike_selection == StrikeSelection.ATM:
         if option_type == 'P':

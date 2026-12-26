@@ -177,6 +177,20 @@ def reconstruct_deribit_history(
     timestamp (in candidate order). The market clock bounds all windows and
     retains the settlement observation. No age cap or future fill is applied.
     The valuation time labels an estimate, not an observed trade or quote.
+
+    Parameters
+    ----------
+    inputs : HistoryInputs
+        Validated candidate pairs, trades and market data.
+    active_until : pandas.DatetimeIndex, optional
+        Exclusive cutoffs in candidate order.
+    policy : str
+        Reconstruction rule, restricted to inverse_prior_print_v1.
+
+    Returns
+    -------
+    DeribitHistory
+        Estimated inverse option marks in coin, hourly market data, provenance and manifest.
     """
     if policy != POLICY:
         raise ValueError(f'Unsupported reconstruction policy {policy}')

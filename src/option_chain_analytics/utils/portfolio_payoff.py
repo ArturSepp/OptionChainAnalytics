@@ -19,9 +19,32 @@ def compute_portfolio_payoff(portfolio_report: pd.DataFrame,
                              total_name: str = 'Total P&L',
                              is_usd_pnl: bool = True
                              ) -> Tuple[pd.DataFrame, float]:
-    """
-    compute option portfolio payoff on a grid
-    portfolio_report has columns of data SliceColumn + sizes
+    """Sum intrinsic values times signed sizes on a spot grid.
+
+    Calls pay max(S - K, 0) and puts pay max(K - S, 0). An optional
+    spot position adds units × (S - current_spot). No premium is deducted.
+
+    Parameters
+    ----------
+    portfolio_report : pandas.DataFrame
+        Strike, optiontype (C or P) and signed sizes.
+    current_spot : float
+        Reference price in strike units.
+    spot_grid : numpy.ndarray, optional
+        Underlying prices. The default has 200 points with bounds rounded out to hundreds.
+    spot_position_units : float, optional
+        Signed underlying units.
+    change : float
+        Fractional half-width around current spot for the default grid.
+    total_name : str
+        Label of the aggregate column.
+    is_usd_pnl : bool
+        Keep USD values when true. Otherwise divide by the scenario or reference spot.
+
+    Returns
+    -------
+    tuple of pandas.DataFrame and float
+        Payoffs by spot and option intrinsic value at the reference spot.
     """
     if spot_grid is None:
         spot_grid = np.linspace(100.0*np.floor(current_spot*(1.0-change)/100.0), 100.0*np.ceil(current_spot*(1.0+change)/100.0), 200)
@@ -64,9 +87,37 @@ def compute_option_portfolio_dt(portfolio_report: pd.DataFrame,
                                 vol_bump: float = 0.0,
                                 total_name: str = 'Total P&L'
                                 ) -> Tuple[pd.DataFrame, float]:
-    """
-    compute option portfolio value change on a spot grid and dt
-    portfolio_report has columns of data SliceColumn + sizes
+    """Sum size × (scenario price - mark price) over option positions.
+
+    Black-Scholes-Merton valuation uses grid prices as forwards, remaining
+    time ttm - dt and volatility mark_iv + vol_bump. The optional spot
+    contribution is spot_position × (grid price - current_spot).
+
+    Parameters
+    ----------
+    portfolio_report : pandas.DataFrame
+        Strike, optiontype, sizes, decimal mark_iv and mark_price in model price units.
+    current_spot : float
+        Reference spot for the grid and underlying position.
+    ttm : float
+        Initial time to maturity in years.
+    dt : float
+        Elapsed time in years.
+    spot_grid : numpy.ndarray, optional
+        Underlying prices. The default has 200 points with bounds rounded out to hundreds.
+    spot_position : float, optional
+        Signed underlying units.
+    change : float
+        Fractional half-width around current spot for the default grid.
+    vol_bump : float
+        Additive decimal volatility change.
+    total_name : str
+        Label of the aggregate column.
+
+    Returns
+    -------
+    tuple of pandas.DataFrame and float
+        Value changes by scenario in model price units and a second value fixed at zero.
     """
     if spot_grid is None:
         spot_grid = np.linspace(100.0*np.floor(current_spot*(1.0-change)/100.0), 100.0*np.ceil(current_spot*(1.0+change)/100.0), 200)

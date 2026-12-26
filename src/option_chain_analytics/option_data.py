@@ -39,7 +39,18 @@ class ChainTs:
         self.ewm_vol: Optional[pd.Series] = None
 
     def get_contract_data(self, contact: str) -> pd.DataFrame:
-        """Return all observations for one contract identifier."""
+        """Return all observations for one contract identifier.
+
+        Parameters
+        ----------
+        contact : str
+            Contract identifier as recorded in the panel.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Matching source rows in their original order.
+        """
         df = self.chain_ts.loc[self.chain_ts[SliceColumn.CONTRACT.value] == contact, :]
         return df
 
@@ -60,7 +71,18 @@ class ChainTs:
         return qis.TimePeriod(times.min(), times.max())
 
     def get_spot_data(self, time_period: TimePeriod = None) -> pd.DataFrame:
-        """Return aligned spot data, optionally restricted to ``time_period``."""
+        """Read the aligned underlying panel.
+
+        Parameters
+        ----------
+        time_period : qis.TimePeriod, optional
+            Restrict rows to this time interval.
+
+        Returns
+        -------
+        pandas.DataFrame
+            All underlying fields in their source units.
+        """
         df = self.spot_data
         if time_period is not None:
             df = time_period.locate(df)
@@ -154,7 +176,20 @@ class ChainTs:
                        value_time: pd.Timestamp = None,
                        index: Union[pd.DatetimeIndex, pd.Index] = None
                        ) -> Union[float, pd.Series]:
-        """Return spot at one observation time or aligned to a supplied index."""
+        """Look up the spot close in source price units.
+
+        Parameters
+        ----------
+        value_time : pandas.Timestamp, optional
+            Exact timestamp, taking precedence over index. A missing time raises KeyError.
+        index : pandas.Index, optional
+            Target times for forward filling.
+
+        Returns
+        -------
+        float or pandas.Series
+            Single close or series named for the ticker.
+        """
         value = self.spot_data['close'].rename(self.ticker)
         if value_time is not None:
             if value_time in value.index:
@@ -201,11 +236,26 @@ class ChainTs:
                          is_rescale_to_one_hour: bool = True,
                          time_period: TimePeriod = None
                          ) -> pd.Series:
-        """
-        deribit reports hourly funding rate extrapolated to 8h interval
-        for h freq we resample at 8h and return last
-        for d freq we resample at 8h and then return the sum
-        if freq is Non we return actual rate, it needs to be divided by 8 for comps H or D frequences with is_rescale_to_one_hour = True
+        """Read the perpetual funding series expressed as fractional rates.
+
+        The feed quotes an eight-hour rate. The hourly mode takes means in
+        eight-hour bins. The daily mode sums these means within each day.
+
+        Parameters
+        ----------
+        freq : {'h', 'D'} or None
+            Select eight-hour means, daily sums or the original observations.
+        index : pandas.Index, optional
+            Reindex aggregates, carrying daily rates forward and filling remaining gaps with zero.
+        is_rescale_to_one_hour : bool
+            Divide the original quotes by eight when freq is None.
+        time_period : qis.TimePeriod, optional
+            Restrict the result after resampling.
+
+        Returns
+        -------
+        pandas.Series
+            Funding rates named for the underlying.
         """
         funding_rate_1h = self.spot_data['funding_rate'].rename(self.ticker)
         if freq is not None:
@@ -235,7 +285,24 @@ class ChainTs:
                     value_time: pd.Timestamp,
                     span: float = 168  # =7*24
                     ) -> float:
-        """Return annualized EWM spot volatility available at ``value_time``."""
+        """Look up cached exponentially weighted volatility of log spot returns.
+
+        Annualisation uses 24 × 365 hourly periods. The first call sets the span
+        for the cached series. Use times at or after the first observation.
+        An earlier request produces position -1 and reads the final row.
+
+        Parameters
+        ----------
+        value_time : pandas.Timestamp
+            Lookup time for the last available volatility.
+        span : float
+            Smoothing span in observations, default 168.
+
+        Returns
+        -------
+        float
+            Annualised volatility in decimal units.
+        """
         if self.ewm_vol is None:
             returns = np.log(self.spot_data['close']).diff()
             self.ewm_vol = qis.compute_ewm_vol(data=returns, span=span, af=24.0 * 365.0)
@@ -275,16 +342,36 @@ class FuturesChainTs(ChainTs):
 
 @dataclass
 class OptionsDataDFs(ChainTs):
-    """
-    implementation of options time series data
-    fields of SliceColumn are contained in data_dict
-    all info (maturity, option type, etc is passed inside option data dfs)
+    """Store long-form option observations and aligned underlying prices.
+
+    Rows follow SliceColumn conventions. Times are UTC, volatility is decimal
+    and time to maturity is in years. Exact time selection is the default.
+
+    Parameters
+    ----------
+    chain_ts : pandas.DataFrame
+        Contract observations grouped by exchange_time.
+    spot_data : pandas.DataFrame
+        Underlying series indexed by observation time, possibly empty for quote-only feeds.
+    ticker : str
+        Underlying identifier.
     """
 
     @classmethod
     def reduce(cls, obj: OptionsDataDFs, contracts: List[str]) -> OptionsDataDFs:
-        """
-        reduce chain to contain only given contracts
+        """Restrict contract rows and retain the original spot panel and ticker.
+
+        Parameters
+        ----------
+        obj : OptionsDataDFs
+            Source panel.
+        contracts : list of str
+            Contract identifiers to keep.
+
+        Returns
+        -------
+        OptionsDataDFs
+            Panel with matching rows in original order.
         """
         chain_ts = obj.chain_ts
         return OptionsDataDFs(chain_ts=chain_ts.loc[chain_ts[SliceColumn.CONTRACT.value].isin(contracts), :],

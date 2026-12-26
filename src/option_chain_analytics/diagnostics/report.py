@@ -31,11 +31,16 @@ def _value(value):
 
 @dataclass(frozen=True)
 class QuoteDiagnosticReport:
-    """Immutable strict-JSON report; accessors return independent copies.
+    """Store an immutable strict-JSON report with independent copies on access.
 
     Use ``from_tables`` to snapshot frames or ``from_dict`` to restore saved JSON.
-    Unavailable numbers are null; the adjacent status/reason retains their meaning.
-    Timestamp strings preserve UTC offsets and source-row identifiers remain strings.
+    Unavailable numbers are null alongside their status or reason. Timestamp strings
+    preserve UTC offsets and source row identifiers remain strings.
+
+    Attributes
+    ----------
+    _payload : str
+        Serialised report including its schema and tables.
     """
 
     _payload: str

@@ -16,6 +16,7 @@ from option_chain_analytics.reconstruction import create_chain_at_time
 
 
 class RollMaturitySelection(Enum):
+    """Select a trading schedule and its target expiries, from overnight to quarterly."""
     WEEKLY_FRIDAY = 1   # Friday roll to next Friday expiry
     BIWEEKLY_FRIDAY = 2   # By-weekly Friday roll to 2w next Friday expiry
     MONTHLY_LAST_FRIDAY = 3  # Monthly Friday roll to next month Friday expiry
@@ -107,8 +108,25 @@ def get_roll_maturity_slices_at_value_time(options_data_dfs: OptionsDataDFs,
                                            is_apply_open_interest_filter: bool = True,
                                            hour_offset: int = 8  # corresponds to the hour of roll implementation
                                            ) -> List[str]:
-    """
-    generate a slice ids for next rolls from value_time
+    """Match target roll dates to normalised expiry dates at one exact observation.
+
+    Parameters
+    ----------
+    options_data_dfs : OptionsDataDFs
+        Option history.
+    value_time : pandas.Timestamp
+        Exact observation time and origin of the target calendar.
+    maturity_selection : RollMaturitySelection
+        Trading calendar and target expiry rule.
+    is_apply_open_interest_filter : bool
+        Require a non-empty clean joint slice with at least 1,000 contracts of open interest.
+    hour_offset : int
+        Schedule hour, default 08:00 UTC.
+
+    Returns
+    -------
+    list of str
+        Expiry identifiers or an empty list when no chain or eligible dates are available.
     """
     mat_dates = get_next_roll_maturities(value_time=value_time,
                                          maturity_selection=maturity_selection,
@@ -129,10 +147,27 @@ def generate_roll_maturities(options_data_dfs: OptionsDataDFs,
                              hour_offset: int = 8,   # corresponds to the hour of roll implementation
                              max_num_days_for_monthly_roll: int = 42
                              ) -> Dict[pd.Timestamp, List[str]]:
-    """
-    generate a schedule of fridays for next week up to 1m1w and get available chains maturities
-    the output is the dictionary of rebalancing timestamp and the list of maturities to roll model portolio
-    does not take into account strike space only open interest
+    """Map trading times with an exact observation to the available roll expiries.
+
+    Parameters
+    ----------
+    options_data_dfs : OptionsDataDFs
+        Observation panel used for exact reconstruction.
+    time_period : qis.TimePeriod
+        Trading window. Some calendars extend its end to include subsequent rolls.
+    maturity_selection : RollMaturitySelection
+        Trading calendar and target expiry rule.
+    is_apply_open_interest_filter : bool
+        Require a non-empty clean joint slice with at least 1,000 contracts of open interest.
+    hour_offset : int
+        Schedule hour, default 08:00 UTC.
+    max_num_days_for_monthly_roll : int
+        Extend the monthly trading window by twice this many calendar days.
+
+    Returns
+    -------
+    dict of pandas.Timestamp to list of str
+        Non-empty lists of expiry identifiers keyed by scheduled time.
     """
     # set trading days first
     if maturity_selection == RollMaturitySelection.WEEKLY_FRIDAY:

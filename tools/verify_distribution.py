@@ -38,6 +38,7 @@ def verify_distribution(dist_dir: Path) -> None:
         members = [PurePosixPath(name) for name in archive.namelist() if not name.endswith('/')]
         member_names = {str(member) for member in members}
         required_core_modules = {
+            'option_chain_analytics/api.py',
             'option_chain_analytics/conventions.py',
             'option_chain_analytics/data/cache.py',
             'option_chain_analytics/data/cboe.py',

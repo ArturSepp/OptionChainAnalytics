@@ -14,6 +14,24 @@ def plot_slice_open_interest(eslice: ExpirySlice,
                              ax: plt.Subplot = None,
                              **kwargs
                              ) -> None:
+    """Plot stacked put and call open interest in contracts by strike.
+
+    Parameters
+    ----------
+    eslice : ExpirySlice
+        One expiry with open interest by side.
+    title : str, optional
+        Chart title.
+    ax : matplotlib.axes.Axes, optional
+        Destination axes.
+    **kwargs : object
+        Additional QIS plotting options.
+
+    Returns
+    -------
+    None
+        Draws a bar chart on the selected axes.
+    """
     df = eslice.get_slice_open_interest()
     kwargs = qis.update_kwargs(kwargs,
                                dict(x_rotation=90, ncol=2, legend_loc='upper center', first_color_fixed=True))
@@ -38,6 +56,32 @@ def plot_slice_vols(eslice: ExpirySlice,
                     **kwargs
                     ) -> None:
 
+    """Plot bid, mark and ask implied volatility as percentages.
+
+    Parameters
+    ----------
+    eslice : ExpirySlice
+        One expiry with decimal implied volatilities.
+    is_delta_space : bool
+        Index by signed delta instead of strike.
+    delta_bounds : tuple of float, optional
+        Maximum put delta and minimum call delta.
+    is_filtered : bool
+        Apply the clean quote filter before combining wings.
+    title : str, optional
+        Chart title.
+    delta_str_format : str
+        Python format specification for delta labels.
+    ax : matplotlib.axes.Axes, optional
+        Destination axes.
+    **kwargs : object
+        Additional QIS plotting options.
+
+    Returns
+    -------
+    None
+        Draws a smile on the supplied or newly created axes.
+    """
     df, strikes = eslice.get_bid_mark_ask_vols(is_delta_space=is_delta_space, delta_bounds=delta_bounds, is_filtered=is_filtered)
     if is_delta_space:
         max_delta = np.max(df.index.to_numpy())  # ATM is max absolute delta

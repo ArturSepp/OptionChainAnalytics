@@ -21,15 +21,35 @@ from option_chain_analytics.option_data import OptionsDataDFs
 
 @dataclass(frozen=True, kw_only=True)
 class FXSmileQuote:
-    """One dated FX broker smile. All volatilities and spreads are decimal.
+    """Describe one dated FX broker smile in decimal volatilities.
 
-    pair is BASEQUOTE, spot and forward are quote currency per base unit.
-    discount is the domestic delivery discount; forward and spot must use
-    consistent settlement conventions (foreign factor = discount * forward / spot).
-    rr is call IV less put IV. ms is the common market-strangle IV less ATM.
-    Supply timezone-aware observation and option expiry times, an explicit
-    delta convention (forward, spot, forward_pa, spot_pa), an ATM convention
-    (forward, spot, delta_neutral), and the source of the quotes.
+    Spot, forward and domestic discount must share a settlement convention.
+    The implied foreign discount is discount × forward / spot.
+
+    Parameters
+    ----------
+    pair : str
+        Currency pair written as BASEQUOTE.
+    value_time, expiry : pandas.Timestamp
+        Timezone-aware observation and option expiry times.
+    spot, forward : float
+        Quote currency per unit of base currency.
+    discount : float
+        Domestic delivery discount factor.
+    atm : float
+        At-the-money implied volatility.
+    rr10, rr25 : float
+        Call IV minus put IV at absolute delta 0.10 and 0.25, respectively.
+    ms10, ms25 : float
+        Common market-strangle IV minus ATM at the same two deltas.
+    delta_convention : str
+        One of forward, spot, forward_pa or spot_pa. The suffix denotes premium adjustment.
+    atm_convention : str
+        One of forward, spot or delta_neutral.
+    source : str
+        Quote provenance.
+    quote_to_usd : float, optional
+        USD per quote currency unit. Inferred for USD pairs and otherwise missing if omitted.
     """
 
     pair: str
