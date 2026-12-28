@@ -54,7 +54,7 @@ def prepare(ticker, pairs, prints, market):
 
 For the `inverse_prior_print_v1` policy the trade IV and premium imply a forward. The exchange mark and this forward imply the mark IV. The solver uses 31 bisections in each step. At each hour the latest eligible earlier print on either leg supplies the common IV. Sequence numbers resolve timestamp ties. There is no forward fill from a later print and no maximum age. Inspect `age_hr` before use. An absent prior source raises an error.
 
-The active window includes entry and excludes expiry. Supply `active_until` as a timezone-aware index in candidate order for earlier ends. The forward is also the USD multiplier. Discounting is one, time is ACT/365, mark IV is annual decimal and delta is signed forward delta. Contract size follows the existing convention of 0.1 for BTC and 1.0 for ETH. Quantities remain the caller's responsibility. Missing perpetual marks use the last price proxy, identified by `perp_observed=False`. Funding is retained separately from prices.
+The active window includes entry and excludes expiry. Supply `active_until` as a timezone-aware index in candidate order for earlier ends. The forward is also the USD multiplier. Discounting is one, time is ACT/365, mark IV is annual decimal and delta is signed forward delta. Each Deribit option represents one BTC or one ETH. The 0.1 BTC order increment is independent of the one-coin contract size. See [Deribit conventions](data_sources.md#deribit-conventions). Quantities remain the caller's responsibility. Missing perpetual marks use the last price proxy, identified by `perp_observed=False`. Funding is retained separately from prices.
 
 ## Download only on explicit request
 

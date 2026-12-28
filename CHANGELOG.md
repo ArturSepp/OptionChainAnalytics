@@ -4,6 +4,10 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- `parse_deribit_options_data`, `reconstruct_deribit_history` and `load_local_deribit_contract_ts_data` now return `contract_size=1.0` for BTC and ETH options. Rebuild earlier Deribit history cache generations because their unit settings are incompatible.
+
 ## [6.3.0] - 2026-12-26
 
 `ExpirySlice.get_mid_bid_ask` returns the midpoint when both quotes are finite, scaled to USD.

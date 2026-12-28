@@ -135,6 +135,13 @@ def _prior_prints(inputs: HistoryInputs, until: pd.DatetimeIndex | None) -> pd.D
 
 
 def _legs(rows: pd.DataFrame, ticker: str, policy: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build both legs with one coin per contract and premium in coins.
+
+    At each observation the premium is the USD Black price divided by F,
+    the expiry forward in USD per coin. Time to maturity is in ACT/365 years.
+    """
+    if ticker not in ('BTC', 'ETH'):
+        raise ValueError(f'Expected BTC or ETH, got {ticker!r}')
     time = rows.exchange_time
     remaining = rows.expiry - time
     ttm = (remaining / _YEAR).to_numpy()
@@ -154,8 +161,8 @@ def _legs(rows: pd.DataFrame, ticker: str, policy: str) -> tuple[pd.DataFrame, p
         exchange_time=time, expiry=rows.expiry, strike=k, ttm=ttm, mat_id=rows.expiry.dt.strftime('%d%b%Y'),
         underlying_index=rows.call.str.rsplit('-', n=2).str[0], spot_price=rows.spot_price,
         forward_price=f, usd_multiplier=f, discount=1.0, mark_iv=iv,
-        # Deribit adapter size convention, independent of position sizing.
-        contract_size=0.1 if ticker == 'BTC' else 1.0,
+        # Each option represents one coin. The BTC order increment is 0.1 BTC.
+        contract_size=1.0,
     ))
     legs, provenance = [], []
     for right, symbol in (('C', rows.call), ('P', rows.put)):

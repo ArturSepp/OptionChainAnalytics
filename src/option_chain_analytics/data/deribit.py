@@ -9,7 +9,7 @@ local history reader works without initializing a client or making a request.
 Deribit option prices are inverse: BTC contracts are quoted in BTC and ETH
 contracts in ETH. ``underlying_price`` is retained as both expiry forward and
 USD multiplier, implied volatilities are converted from provider percentages to
-decimals, and contract sizes remain 0.1 BTC or 1 ETH. The separate local spot
+decimals, and each option represents one BTC or one ETH. The separate local spot
 history is read from the configured Tardis/Deribit perpetual archive.
 
 The module owns reusable software only. Raw responses and appended histories
@@ -99,17 +99,24 @@ def load_local_deribit_contract_ts_data(ticker: Union[str, Literal['BTC', 'ETH']
     Notes
     -----
     Older appended histories may contain ``underlying_price`` without the
-    canonical ``forward_price`` alias. The loader adds that alias without
-    altering any provider observation.
+    canonical ``forward_price`` alias. The loader adds that alias. When present,
+    ``contract_size`` is returned as 1.0 coin for either currency, regardless of
+    the stored value. The archive is never rewritten.
     """
     from option_chain_analytics.data.tardis import TARDIS_FILES_LOCAL_PATH
 
+    if ticker not in ('BTC', 'ETH'):
+        raise ValueError(f'Expected BTC or ETH, got {ticker!r}')
     file_path = f"{local_path}{ticker}_appended_options.feather"
-    chain_ts = qis.load_df_from_feather(local_path=file_path, index_col=None)
+    chain_ts = qis.load_df_from_feather(local_path=file_path,
+                                        index_col=None)
+    if SliceColumn.CONTRACT_SIZE.value in chain_ts.columns:
+        chain_ts = chain_ts.assign(contract_size=1.0)
     if 'forward_price' not in chain_ts.columns:
         chain_ts['forward_price'] = chain_ts['underlying_price']
 
-    spot_data = qis.load_df_from_feather(file_name=f"{ticker}_perp_data", local_path=TARDIS_FILES_LOCAL_PATH)
+    spot_data = qis.load_df_from_feather(file_name=f"{ticker}_perp_data",
+                                        local_path=TARDIS_FILES_LOCAL_PATH)
     return dict(chain_ts=chain_ts, spot_data=spot_data, ticker=ticker)
 
 
@@ -245,7 +252,8 @@ def parse_deribit_options_data(df: pd.DataFrame,
     value_time : pandas.Timestamp
         Timestamp assigned to every observation in this atomic snapshot.
     ticker : str
-        ``BTC`` or ``ETH``; determines the inverse contract size.
+        Either ``BTC`` or ``ETH``. One option represents one coin in both
+        currencies. The BTC order increment is 0.1 BTC.
 
     Returns
     -------
@@ -258,6 +266,15 @@ def parse_deribit_options_data(df: pd.DataFrame,
     converted from milliseconds to UTC, while prices remain in coin units and
     ``underlying_price`` supplies both forward and USD multiplier.
     """
+    if ticker not in ('BTC', 'ETH'):
+        raise ValueError(f'Expected BTC or ETH, got {ticker!r}')
+    if not isinstance(df, pd.DataFrame):
+        raise ValueError(f'Expected a Deribit frame, got {type(df)!r}')
+    if 'kind' not in df:
+        raise ValueError(f'Expected a kind column, got {list(df.columns)!r}')
+    if not isinstance(value_time, pd.Timestamp) or value_time.tz is None:
+        raise ValueError(f'Expected a timezone-aware value_time, got {value_time!r}')
+
     # 1 get all options:
     option_df = df.loc[df['kind'] == 'option'].copy()
     option_df['expiry_time'] = [pd.to_datetime(x, unit='ms', utc=True) for x in option_df['expiration_timestamp']]
@@ -295,7 +312,7 @@ def parse_deribit_options_data(df: pd.DataFrame,
                                 option_df['ttm'].rename(SliceColumn.TTM.value),
                                 pd.Series(1.0, index=option_df.index, name=SliceColumn.DISCOUNT.value)
                                 ], axis=1)
-    new_options_df[SliceColumn.CONTRACT_SIZE.value] = 0.1 if ticker == 'BTC' else 1.0
+    new_options_df[SliceColumn.CONTRACT_SIZE.value] = 1.0
     new_options_df = new_options_df.reset_index(drop=True)
     # make sure all columns in SliceColumn exist
     new_options_df = new_options_df[[x.value for x in SliceColumn]]

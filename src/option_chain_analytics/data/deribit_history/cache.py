@@ -35,6 +35,7 @@ def _root(ticker: str) -> Path:
 
 
 def _settings(policy: str) -> dict:
+    """Record the reconstruction policy and units, including coins per option."""
     if policy != POLICY:
         raise ValueError(f'Unsupported reconstruction policy {policy}')
     return dict(
@@ -43,7 +44,7 @@ def _settings(policy: str) -> dict:
         clock=dict(timezone='UTC', resolution='ns', frequency='1h', bounds='[entry,end)',
                    source='strictly_prior_time_then_sequence', settlement='market_only_at_expiry'),
         units=dict(price='coin', index='USD', forward='USD', multiplier='forward', discount=1,
-                   contract_size={'BTC': 0.1, 'ETH': 1.0}, time='ACT/365', age='hours',
+                   contract_size={'BTC': 1.0, 'ETH': 1.0}, time='ACT/365', age='hours',
                    trade_iv_pct='percent', mark_iv='decimal', interest_1h='decimal_interval_ending'),
         solver=dict(pricer='vanilla-option-pricers', steps=31, forward_over_index=[0.94, 1.06],
                     mark_std=[1e-8, 1.0], trade_std_floor=1e-9, result='midpoint'),

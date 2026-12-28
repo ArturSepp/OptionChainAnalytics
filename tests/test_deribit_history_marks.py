@@ -67,7 +67,7 @@ def test_strict_prior_across_sides_and_invalid_last_print():
     np.testing.assert_allclose(result.chain_ts.mark_iv, [.55, .7, .7, .8] * 2, rtol=0, atol=3e-8)
 
 
-@pytest.mark.parametrize(('ticker', 'size'), [('BTC', .1), ('ETH', 1.)])
+@pytest.mark.parametrize(('ticker', 'size'), [('BTC', 1.0), ('ETH', 1.)])
 def test_pricing_units_forward_decay_and_settlement(ticker, size):
     data = sample(ticker)
     result = reconstruct_deribit_history(data)

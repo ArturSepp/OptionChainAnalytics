@@ -183,6 +183,16 @@ For research returns, supply a separately licensed and time-aligned spot series.
 `is_use_front_forward_as_spot=True` switch is a visualisation-only proxy and should be identified as
 such in figures and tables.
 
+## Deribit conventions
+
+One Deribit BTC or ETH option represents one coin. The BTC order increment is 0.1 BTC.
+The live parser and [history reconstruction](deribit_history.md) return `contract_size=1.0`
+for both currencies. The local Deribit archive loader returns 1.0 wherever the column is
+present, including for archives that store 0.1. It leaves the files unchanged.
+
+History cache generations that record the earlier BTC unit are incompatible and require
+a rebuild. The Tardis hourly and end-of-day loaders pass through the source contract size.
+
 ## Standardized local EOD caches
 
 SPX, VIX, BTC, and ETH caches use the same physical Parquet schema: `contract`,

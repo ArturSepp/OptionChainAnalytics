@@ -47,6 +47,56 @@ def test_provider_directories() -> None:
     assert deribit.DERIBIT_LOCAL_PATH == f"{lp.get_resource_path()}deribit{os.sep}"
 
 
+@pytest.mark.parametrize('ticker', ['BTC', 'ETH'])
+def test_deribit_parser_one_coin_per_contract(ticker: str) -> None:
+    """Check that the BTC order increment does not scale a one-coin contract."""
+    time = pd.Timestamp('2026-01-05 12:00', tz='UTC')
+    expiry = time + pd.Timedelta(days=14)
+    raw = pd.DataFrame({
+        'kind': ['option', 'option'],
+        'expiration_timestamp': int(expiry.timestamp() * 1000),
+        'underlying_index': 'synthetic',
+        'underlying_price': 100.0,
+        'mark_price': 0.04,
+        'best_bid_price': 0.03,
+        'best_ask_price': 0.05,
+        'best_bid_amount': 2.0,
+        'best_ask_amount': 3.0,
+        'mark_iv': 50.0,
+        'bid_iv': 49.0,
+        'ask_iv': 51.0,
+        'greeks': [dict(delta=d, vega=0.1, theta=-0.2, gamma=0.04) for d in (0.52, -0.48)],
+        'open_interest': 20.0,
+        'stats': [{'volume': 5.0}, {'volume': 6.0}],
+        'strike': 100.0,
+        'option_type': ['call', 'put'],
+        'min_trade_amount': 0.1,
+    }, index=['synthetic-call', 'synthetic-put'])
+    result = deribit.parse_deribit_options_data(df=raw,
+                                               value_time=time,
+                                               ticker=ticker)
+    assert result['contract_size'].tolist() == [1.0, 1.0]
+    assert result['mark_price'].tolist() == raw['mark_price'].tolist()
+
+
+def test_deribit_archive_one_coin_per_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Return one coin per BTC option while preserving the original archive frame."""
+    options = pd.DataFrame({'contract_size': [0.1, 0.1],
+                            'forward_price': [100.0, 101.0],
+                            'mark_price': [0.04, 0.05]}, index=[3, 7])
+    original = options.copy()
+    perpetual = pd.DataFrame({'close': [100.0]})
+
+    def read_archive(**kwargs: object) -> pd.DataFrame:
+        return perpetual if 'file_name' in kwargs else options
+
+    monkeypatch.setattr(deribit.qis, 'load_df_from_feather', read_archive)
+    loaded = deribit.load_local_deribit_contract_ts_data(ticker='BTC')
+    pd.testing.assert_frame_equal(loaded['chain_ts'], original.assign(contract_size=1.0), check_exact=True)
+    pd.testing.assert_frame_equal(options, original, check_exact=True)
+    pd.testing.assert_frame_equal(loaded['spot_data'], perpetual, check_exact=True)
+
+
 def test_next_slice(chain: oca.SlicesChain) -> None:
     for days, expected in [(1, '12Jan2024'), (10, '19Jan2024'), (365, '16Feb2024')]:
         assert chain.get_next_slice_after_date(mat_date=chain.value_time + pd.Timedelta(days=days)) == expected
