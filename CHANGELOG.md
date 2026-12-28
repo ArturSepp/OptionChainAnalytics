@@ -4,6 +4,12 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-28
+
+For Deribit BTC options, `contract_size` changes from 0.1 to 1.0 in the live parser,
+history reconstruction and local archive loader. The history loader rejects cache
+generations built before 6.4.0. Rebuild them before loading Deribit history.
+
 ### Added
 
 - `fetch_deribit_options_snapshot` returns a live BTC or ETH chain from three public requests with modelled bid and ask IV and Greeks.
