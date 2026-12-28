@@ -307,7 +307,7 @@ caches. Do not introduce absolute machine paths.
 <!-- ===== SHARED AGENT CORE (consumer variant) — begin =====
      Generated from SHARED_AGENT_CORE.md in the maintainer's project knowledge. Do not hand-edit
      between these markers — propose the change to the maintainer instead. Variants: builder
-     (qis) / consumer / standalone. Last synced 2026-12-28, agent core v1.7 -->
+     (qis) / consumer / standalone. Last synced 2026-12-28, agent core v1.8 -->
 
 ## Domain invariants
 
@@ -336,8 +336,12 @@ OCA consumes `qis` for general time-series/visualisation utilities and
 `vanilla-option-pricers` for vanilla pricing and IV inversion. Reimplementing an exported
 capability is a defect, not a convenience.
 
-- Check the installed export surface before calling or recreating a symbol. For example:
-  `python -c "import vanilla_option_pricers as v; print([n for n in dir(v) if 'implied' in n])"`.
+- **Never invent a symbol.** Set `$py` to the repository’s Python executable.
+  List all declared exports, including names loaded on demand, with
+  `& $py -c "import option_chain_analytics; print(option_chain_analytics.__all__)"`.
+  For QIS, use `& $py -c "import qis; print(qis.__all__)"`.
+  For vanilla pricing and IV inversion, check the re-exports in the initializer located by
+  `& $py -c "import vanilla_option_pricers as p; print(getattr(p, '__all__', p.__file__))"`.
 - If a required symbol is absent, say so. Never invent a sibling-package function or keyword.
 - OCA is an upstream data layer for StochVolModels and SigmaStrats. Never import either downstream
   package into OCA or move their calibration/backtest logic here.
