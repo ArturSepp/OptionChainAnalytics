@@ -7,7 +7,7 @@ myst:
 
 # Calibrate a reconstructed chain in StochVolModels
 
-*Author: [Artur Sepp](https://github.com/ArturSepp)*
+*Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-12-26](https://github.com/ArturSepp/OptionChainAnalytics/commit/aa8382fb1471ebd076b667f4fc69b68f17b2bf83)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).

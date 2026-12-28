@@ -1,6 +1,6 @@
 # Option chain analytics package
 
-*Author: [Artur Sepp](https://github.com/ArturSepp)*
+*Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-12-26](https://github.com/ArturSepp/OptionChainAnalytics/commit/14251d20960f4c230ea8a8cbec3f6846d9cd06a7)*
 
 Implemented in [option-chain-analytics](https://github.com/ArturSepp/OptionChainAnalytics).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/CITATION.cff).
