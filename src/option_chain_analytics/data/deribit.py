@@ -1,6 +1,6 @@
 """Fetch public Deribit snapshots and load locally accumulated option history.
 
-The network path queries Deribit's public instrument and order-book endpoints,
+The archive updater queries Deribit's public instrument and order-book endpoints,
 stores each raw snapshot as CSV, maps option rows into OCA's complete
 ``SliceColumn`` schema, and appends the normalized observations to one Feather
 history per underlying. Network-only dependencies are imported lazily, so the
@@ -17,10 +17,13 @@ remain private files below OCA's configured resource directory and are never
 included in the distribution.
 """
 import os
+import time
 from typing import Any, Dict, List, Literal, Union
 
+import numpy as np
 import pandas as pd
 import qis
+import vanilla_option_pricers as vop
 
 # local paths
 from option_chain_analytics import local_path as lp
@@ -28,6 +31,7 @@ from option_chain_analytics.conventions import TIME_FMT, compute_time_to_maturit
 
 # internal
 from option_chain_analytics.option_chain import SliceColumn
+from option_chain_analytics.option_data import OptionsDataDFs
 
 DERIBIT_LOCAL_PATH = f"{lp.get_resource_path()}deribit{os.sep}"
 
@@ -133,6 +137,7 @@ class DeribitApi:
     Each request is retried up to ten times because the bulk order-book loop can
     encounter transient public-endpoint failures. Authentication and trading
     endpoints are intentionally outside OCA's scope.
+    For a one-off chain use :func:`fetch_deribit_options_snapshot`.
     """
 
     def __init__(self, currency: Literal['BTC', 'ETH'] = 'BTC'):
@@ -319,6 +324,249 @@ def parse_deribit_options_data(df: pd.DataFrame,
     return new_options_df
 
 
+def _snapshot_quote(price: float | None,
+                    forward: float,
+                    strike: float,
+                    ttm: float,
+                    side: str
+                    ) -> tuple[float, float]:
+    """Return a coin quote and decimal Black IV from its USD premium, price × F."""
+    if price is None or not np.isfinite(price) or price <= 0.0:
+        return np.nan, np.nan
+    iv = vop.infer_bsm_implied_vol(forward=forward,
+                                   strike=strike,
+                                   ttm=ttm,
+                                   given_price=price * forward,
+                                   optiontype=side,
+                                   discfactor=1.0)
+    return price, iv
+
+
+def map_deribit_summary_snapshot(instruments: List[dict],
+                                 summary: List[dict],
+                                 index_price: float,
+                                 receipt_time: pd.Timestamp,
+                                 ticker: str
+                                 ) -> OptionsDataDFs:
+    """Map a public option catalogue and book summary to a single UTC observation.
+
+    Parameters
+    ----------
+    instruments : list of dict
+        Live option catalogue, including strike, right, expiry and coins per contract.
+    summary : list of dict
+        Book summaries in the desired row order, one for each instrument.
+    index_price : float
+        Exchange index in USD per coin.
+    receipt_time : pandas.Timestamp
+        Timezone-aware receipt time after the last response, converted to UTC.
+    ticker : {'BTC', 'ETH'}
+        Currency of the inverse options.
+
+    Returns
+    -------
+    OptionsDataDFs
+        Panel keyed by receipt time, with a separate provider creation_time.
+        Provider prices are in coins and provider mark IV is converted to decimal.
+        Sizes are unavailable. The spot close is the index at the receipt key.
+
+    Notes
+    -----
+    F is the provider's underlying price in USD per coin. Model bid and ask IV
+    invert the USD premium F × price at unit discount. Model Greeks use mark IV
+    and ACT/365. Delta is signed forward delta, gamma is per USD of F, vega is
+    0.01 × dV/dσ in USD per coin per volatility point and theta is annual theta
+    divided by 365 in USD per coin per day. OCA supplies no Deribit data.
+    Deribit's terms apply to the caller.
+    """
+    if ticker not in ('BTC', 'ETH'):
+        raise ValueError(f'Expected BTC or ETH, got {ticker!r}')
+    if not isinstance(receipt_time, pd.Timestamp) or receipt_time.tz is None:
+        raise ValueError(f'Expected a timezone-aware receipt_time, got {receipt_time!r}')
+    if not isinstance(index_price, (int, float, np.number)) or not np.isfinite(index_price) or index_price <= 0:
+        raise ValueError(f'Expected a positive finite index_price, got {index_price!r}')
+    if not isinstance(instruments, list) or not isinstance(summary, list):
+        raise ValueError(f'Expected catalogue and summary lists, got {type(instruments)!r} and {type(summary)!r}')
+    receipt_time = receipt_time.tz_convert('UTC')
+    try:
+        catalogue = {item['instrument_name']: item for item in instruments}
+        names = {item['instrument_name'] for item in summary}
+    except (KeyError, TypeError) as error:
+        raise ValueError('Expected instrument_name on every catalogue and summary row') from error
+    if (not catalogue or catalogue.keys() != names
+            or len(catalogue) != len(instruments) or len(names) != len(summary)):
+        raise ValueError(f'Expected matching unique options, instruments={len(instruments)}, summary={len(summary)}')
+
+    rows = []
+    for book in summary:
+        contract = book['instrument_name']
+        item = catalogue[contract]
+        right = item['option_type']
+        if right not in ('call', 'put'):
+            raise ValueError(f'Expected call or put, got {right!r}')
+        side = 'C' if right == 'call' else 'P'
+        expiry = pd.to_datetime(item['expiration_timestamp'], unit='ms', utc=True)
+        created = pd.to_datetime(book['creation_timestamp'], unit='ms', utc=True)
+        if pd.isna(created) or created > receipt_time:
+            raise ValueError(f'Expected creation_time at or before receipt, got {created!r}')
+        if pd.isna(expiry) or expiry <= receipt_time:
+            raise ValueError(f'Expected expiry after receipt, got {expiry!r}')
+        ttm = compute_time_to_maturity(maturity_time=expiry,
+                                       value_time=receipt_time)
+        forward = float(book['underlying_price'])
+        strike = float(item['strike'])
+        vol = float(book['mark_iv']) / 100.0
+        if not (np.isfinite(forward) and forward > 0 and np.isfinite(strike) and strike > 0):
+            raise ValueError(f'Expected positive finite forward and strike, got {forward!r} and {strike!r}')
+        if not np.isfinite(vol) or vol < 0:
+            raise ValueError(f'Expected non-negative finite mark IV, got {vol!r}')
+        bid, bid_iv = _snapshot_quote(price=book.get('bid_price'),
+                                      forward=forward,
+                                      strike=strike,
+                                      ttm=ttm,
+                                      side=side)
+        ask, ask_iv = _snapshot_quote(price=book.get('ask_price'),
+                                      forward=forward,
+                                      strike=strike,
+                                      ttm=ttm,
+                                      side=side)
+        model = dict(ttm=ttm,
+                     forward=forward,
+                     strike=strike,
+                     vol=vol)
+        rows.append(dict(
+            contract=contract,
+            exchange_time=receipt_time,
+            underlying_index=book['underlying_index'],
+            forward_price=forward,
+            spot_price=index_price,
+            usd_multiplier=forward,
+            mark_price=book['mark_price'],
+            bid_price=bid,
+            ask_price=ask,
+            bid_size=np.nan,
+            ask_size=np.nan,
+            mark_iv=vol,
+            bid_iv=bid_iv,
+            ask_iv=ask_iv,
+            delta=vop.compute_bsm_vanilla_delta(**model,
+                                                optiontype=side,
+                                                discfactor=1.0),
+            vega=0.01 * vop.compute_bsm_vanilla_vega(**model,
+                                                     discfactor=1.0),
+            theta=vop.compute_bsm_vanilla_theta(**model,
+                                                optiontype=side,
+                                                discfactor=1.0) / 365.0,
+            gamma=vop.compute_bsm_vanilla_gamma(**model),
+            open_interest=book['open_interest'],
+            volume=book['volume'],
+            mat_id=expiry.strftime('%d%b%Y'),
+            strike=strike,
+            optiontype=side,
+            expiry=expiry,
+            ttm=ttm,
+            contract_size=item['contract_size'],
+            discount=1.0,
+            creation_time=created,
+        ))
+    columns = [column.value for column in SliceColumn] + ['creation_time']
+    chain_ts = pd.DataFrame.from_records(rows, columns=columns)
+    spot_data = pd.DataFrame({'close': [index_price]}, index=pd.DatetimeIndex([receipt_time]))
+    return OptionsDataDFs(chain_ts=chain_ts,
+                          spot_data=spot_data,
+                          ticker=ticker)
+
+
+def _snapshot_get(method: str, params: Dict[str, str]) -> dict:
+    """Issue one unauthenticated GET to a public Deribit method without redirects."""
+    if method not in ('get_instruments', 'get_index_price', 'get_book_summary_by_currency'):
+        raise ValueError(f'Unexpected snapshot method {method!r}')
+    try:
+        import requests
+    except ImportError as error:
+        raise ImportError("Install the 'deribit' extra to fetch a live snapshot") from error
+
+    with requests.Session() as session:
+        session.trust_env = False  # Do not supply credentials from a local netrc file.
+        response = session.get(url=DeribitApi().url + method,
+                               params=params,
+                               timeout=30,
+                               allow_redirects=False)
+        if response.status_code != 200:
+            raise RuntimeError(f'public/{method} returned HTTP {response.status_code}')
+        try:
+            return response.json()
+        except ValueError as error:
+            raise RuntimeError(f'public/{method} returned invalid JSON') from error
+
+
+def _snapshot_utc_now() -> pd.Timestamp:
+    """Read the UTC receipt time after the last response."""
+    return pd.Timestamp.now(tz='UTC')
+
+
+def _snapshot_pause() -> None:
+    """Separate successive public requests by at least 1.05 seconds."""
+    time.sleep(1.05)
+
+
+def fetch_deribit_options_snapshot(ticker: str = 'BTC') -> OptionsDataDFs:
+    """Fetch one live option chain in three public requests, from 6.4.0.
+
+    Parameters
+    ----------
+    ticker : {'BTC', 'ETH'}, default 'BTC'
+        Currency of the inverse options. Requires the deribit extra.
+
+    Returns
+    -------
+    OptionsDataDFs
+        One row per live option in summary order. The UTC receipt time after the
+        third request keys exchange_time and the spot close. The exchange's
+        creation_time is retained separately and is not a quote timestamp.
+
+    Notes
+    -----
+    The exchange supplies the catalogue, index, expiry forwards, coin prices,
+    volume, open interest and mark IV (converted from per cent to decimal).
+    Quote sizes are unavailable. Model bid and ask IV invert price × forward
+    at unit discount. Model Greeks at mark IV are signed forward delta, gamma
+    per USD of forward, vega in USD per coin per volatility point and theta
+    in USD per coin per calendar day. The clock uses ACT/365.
+
+    Calls are spaced by at least 1.05 seconds without retries or redirects.
+    A catalogue mismatch raises ValueError. Repeat the whole call if needed.
+    OCA supplies no Deribit data. Deribit's terms apply to the caller.
+    """
+    if ticker not in ('BTC', 'ETH'):
+        raise ValueError(f'Expected BTC or ETH, got {ticker!r}')
+
+    def result(method: str, params: Dict[str, str]) -> Any:
+        """Unwrap the JSON result without exposing the response on failure."""
+        payload = _snapshot_get(method=method,
+                                params=params)
+        if not isinstance(payload, dict) or payload.get('result') is None:
+            raise RuntimeError(f'public/{method} returned no result')
+        return payload['result']
+
+    instruments = result(method='get_instruments',
+                         params={'currency': ticker, 'kind': 'option', 'expired': 'false'})
+    _snapshot_pause()
+    index = result(method='get_index_price',
+                   params={'index_name': f'{ticker.lower()}_usd'})
+    if not isinstance(index, dict) or 'index_price' not in index:
+        raise RuntimeError('public/get_index_price returned no index_price')
+    _snapshot_pause()
+    summary = result(method='get_book_summary_by_currency',
+                     params={'currency': ticker, 'kind': 'option'})
+    receipt_time = _snapshot_utc_now()
+    return map_deribit_summary_snapshot(instruments=instruments,
+                                        summary=summary,
+                                        index_price=index['index_price'],
+                                        receipt_time=receipt_time,
+                                        ticker=ticker)
+
+
 def update_deribit_options_data(tickers: List[str] = ("ETH", "BTC"), is_print: bool = False) -> pd.Timestamp:
     """Fetch, archive, normalize, and append live Deribit option snapshots.
 
@@ -339,6 +587,7 @@ def update_deribit_options_data(tickers: List[str] = ("ETH", "BTC"), is_print: b
     This function performs network and filesystem writes. It stores the complete
     raw response as CSV before appending normalized ``SliceColumn`` rows to the
     ticker's local Feather history.
+    For a one-off chain use :func:`fetch_deribit_options_snapshot`.
     """
     current_time = pd.Timestamp.utcnow()  # this is ticker
     print(f"starting deribit update at {current_time}")

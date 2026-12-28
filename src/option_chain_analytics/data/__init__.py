@@ -18,11 +18,17 @@ __all__ = [
     'load_thetadata_eod_cache',
     'load_thetadata_eod_options_data',
     'map_thetadata_eod_options_data',
+    'fetch_deribit_options_snapshot',
     'update_deribit_options_data',
 ]
 
 
 def __getattr__(name: str) -> Any:
+    """Import an optional provider operation on first access."""
+    if name == 'fetch_deribit_options_snapshot':
+        from option_chain_analytics.data.deribit import fetch_deribit_options_snapshot
+
+        return fetch_deribit_options_snapshot
     if name in {'build_thetadata_eod_cache', 'load_thetadata_eod_cache'}:
         from option_chain_analytics.data.thetadata_cache import (
             build_thetadata_eod_cache,

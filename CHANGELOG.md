@@ -4,6 +4,10 @@ All notable public changes to OptionChainAnalytics are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- `fetch_deribit_options_snapshot` returns a live BTC or ETH chain from three public requests with modelled bid and ask IV and Greeks.
+
 ### Changed
 
 - `parse_deribit_options_data`, `reconstruct_deribit_history` and `load_local_deribit_contract_ts_data` now return `contract_size=1.0` for BTC and ETH options. Rebuild earlier Deribit history cache generations because their unit settings are incompatible.

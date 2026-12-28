@@ -1,6 +1,8 @@
 
 """Point-in-time option-chain containers and reconstruction analytics."""
 
+from typing import Any
+
 from option_chain_analytics.conventions import (
     ExecutionPriceType,
     NearestStrikeOnGrid,
@@ -64,8 +66,12 @@ _HISTORY = (
 )
 
 
-def __getattr__(name: str):
-    """Resolve historical operations only when explicitly requested."""
+def __getattr__(name: str) -> Any:
+    """Resolve Deribit operations only when explicitly requested."""
+    if name == 'fetch_deribit_options_snapshot':
+        from .data.deribit import fetch_deribit_options_snapshot
+
+        return fetch_deribit_options_snapshot
     if name in _HISTORY:
         from . import deribit_history
 
@@ -75,6 +81,7 @@ def __getattr__(name: str):
 
 __all__ = [
     *_HISTORY,
+    'fetch_deribit_options_snapshot',
     'DataSource',
     'ExecutionPriceType',
     'ExpirySlice',

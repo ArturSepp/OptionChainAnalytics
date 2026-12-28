@@ -193,6 +193,29 @@ present, including for archives that store 0.1. It leaves the files unchanged.
 History cache generations that record the earlier BTC unit are incompatible and require
 a rebuild. The Tardis hourly and end-of-day loaders pass through the source contract size.
 
+From 6.4.0, `oca.fetch_deribit_options_snapshot(ticker='BTC')` returns one live
+chain for BTC or ETH with the `deribit` extra. It calls the public instrument catalogue,
+index price and book summary in order, at least 1.05 seconds apart, without retries or
+redirects. A listing or expiry can change the set of options between calls. If the sets
+differ, the function raises `ValueError` and the caller can request a fresh snapshot.
+
+The UTC receipt time after the summary arrives is the `exchange_time` of every option
+and the index of the spot close. The exchange's `creation_time` is the summary creation
+time. It gives no timestamp for an individual quote. The exchange supplies the contract
+terms, index, expiry forward, coin prices, mark implied volatility (IV), open interest
+and volume. Mark IV is converted from per cent to decimal. Sizes are unavailable.
+A missing or non-positive bid or ask gives a missing price and IV.
+
+Bid and ask IV and the Greeks are model estimates. Black inversion uses the coin
+premium multiplied by the expiry forward in USD per coin, unit discount and ACT/365.
+An unsuccessful inversion leaves IV missing. At mark IV, delta is signed forward
+delta and gamma is per USD of forward. Vega is in USD per coin per volatility
+percentage point and theta is in USD per coin per calendar day.
+
+OCA supplies no Deribit data. Callers must observe the exchange's
+[request limits](https://docs.deribit.com/articles/rate-limits) and
+[data terms](https://support.deribit.com/hc/en-us/articles/25944532191645-Deribit-Exchange-Membership-Terms-Deribit-FZE).
+
 ## Standardized local EOD caches
 
 SPX, VIX, BTC, and ETH caches use the same physical Parquet schema: `contract`,

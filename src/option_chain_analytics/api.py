@@ -17,6 +17,7 @@ CORE_API: Dict[str, Tuple[str, ...]] = {
         'FXSmileQuote',
         'fx_smile_to_options_data',
         'reconstruct_deribit_history',
+        'fetch_deribit_options_snapshot',
     ),
     'reconstruct': (
         'create_chain_at_time',

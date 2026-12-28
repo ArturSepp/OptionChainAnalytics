@@ -22,6 +22,9 @@ and the three roll helpers. Check the installed version before using them.
 
 ## Load option data
 
+From 6.4.0, `fetch_deribit_options_snapshot` returns a live BTC or ETH chain. See
+[Deribit conventions](data_sources.md#deribit-conventions) for the observation clock and model fields.
+
 [Choose a source](data_sources.md) and check the [panel schema](schema.md).
 [Load option data source](https://github.com/ArturSepp/OptionChainAnalytics/blob/main/src/option_chain_analytics/data/loaders.py)
 
@@ -56,6 +59,8 @@ and the three roll helpers. Check the installed version before using them.
 .. autofunction:: fx_smile_to_options_data
 
 .. autofunction:: reconstruct_deribit_history
+
+.. autofunction:: fetch_deribit_options_snapshot
 ```
 
 ## Reconstruct a chain

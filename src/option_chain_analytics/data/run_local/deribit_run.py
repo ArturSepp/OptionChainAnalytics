@@ -16,6 +16,7 @@ class Locals(Enum):
     FILE_PATH = 1
     UPDATE_OPTIONS_DATA = 2
     LOAD_DERIBIT_OPTIONS_DF = 3
+    FETCH_SNAPSHOT = 4
 
 
 def run_local(local: Locals) -> None:
@@ -29,6 +30,19 @@ def run_local(local: Locals) -> None:
     elif local == Locals.UPDATE_OPTIONS_DATA:
         timestamps = update_deribit_options_data()
         print(timestamps)
+
+    elif local == Locals.FETCH_SNAPSHOT:
+        from option_chain_analytics import create_chain_at_time, fetch_deribit_options_snapshot
+
+        panel = fetch_deribit_options_snapshot(ticker='BTC')
+        chain = create_chain_at_time(options_data=panel,
+                                     value_time=panel.get_timeindex()[0])
+        if chain is None or not chain.expiry_slices:
+            raise ValueError('Snapshot contains no option expiries')
+        expiries = sorted(chain.expiry_slices, key=lambda key: chain.expiry_slices[key].expiry_time)
+        print(f'rows={len(panel.chain_ts)}')
+        print(f'expiries={expiries}')
+        print(f'front_atm_vol={chain.get_atm_vol(slice_id=expiries[0])}')
 
     elif local == Locals.LOAD_DERIBIT_OPTIONS_DF:
         from option_chain_analytics.data.deribit import load_local_deribit_contract_ts_data
