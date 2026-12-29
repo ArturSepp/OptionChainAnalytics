@@ -163,8 +163,19 @@ def test_mismatched_catalogue_and_clock() -> None:
     with pytest.raises(ValueError, match='SOL'):
         oca.fetch_deribit_options_snapshot(ticker='SOL')
     summary[0]['creation_timestamp'] = int(RECEIPT.timestamp() * 1000) + 1
-    with pytest.raises(ValueError, match='creation_time'):
+    with pytest.raises(ValueError, match='creation_time') as future:
         deribit.map_deribit_summary_snapshot(**args, summary=summary, ticker='BTC')
+    message = str(future.value)
+    assert 'receipt_time' in message and 'local clock' in message
+    assert str(RECEIPT + pd.Timedelta(milliseconds=1)) in message
+    assert str(RECEIPT) in message
+
+    summary[0]['creation_timestamp'] = int(RECEIPT.timestamp() * 1000)
+    deribit.map_deribit_summary_snapshot(**args, summary=summary, ticker='BTC')
+    summary[0]['creation_timestamp'] = None
+    with pytest.raises(ValueError, match='creation_time') as missing:
+        deribit.map_deribit_summary_snapshot(**args, summary=summary, ticker='BTC')
+    assert 'local clock' not in str(missing.value)
 
 
 def test_fetch_order_and_time(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -220,7 +231,7 @@ def test_transport_errors_and_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
             pass
 
         def get(self, **kwargs: object) -> SimpleNamespace:
-            assert self.trust_env is False
+            assert not hasattr(self, 'trust_env')
             calls.append(kwargs)
             return SimpleNamespace(status_code=302)
 

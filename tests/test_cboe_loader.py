@@ -17,6 +17,7 @@ from option_chain_analytics.data.tardis import (
     TARDIS_EOD_CACHE_FORMAT,
     TARDIS_EOD_CACHE_SCHEMA_VERSION,
     build_local_tardis_eod_options_cache,
+    load_local_tardis_contract_ts_data,
     load_local_tardis_eod_options_data,
 )
 from option_chain_analytics.option_chain import SliceColumn
@@ -307,6 +308,44 @@ def _write_tardis_sources(directory: Path, ticker: str = 'BTC') -> tuple[Path, P
     source.to_feather(source_path)
     spot.to_feather(spot_path)
     return source_path, spot_path
+
+
+def test_tardis_hourly_contract_size_preserves_source(tmp_path: Path) -> None:
+    """Return one coin per option and preserve the other hourly fields."""
+    source_path, _ = _write_tardis_sources(directory=tmp_path)
+    source = pd.read_feather(source_path)
+    assert source['contract_size'].tolist() == [0.1] * 6
+
+    chain = load_local_tardis_contract_ts_data(
+        ticker='BTC',
+        local_path=str(tmp_path),
+    )['chain_ts']
+    assert chain['contract_size'].tolist() == [1.0] * 6
+    other = source.columns.drop('contract_size')
+    pd.testing.assert_frame_equal(chain[other], source[other], check_exact=True)
+    pd.testing.assert_frame_equal(pd.read_feather(source_path), source, check_exact=True)
+
+
+def test_tardis_eod_contract_size_preserves_cache(tmp_path: Path) -> None:
+    """Return one coin per option without changing either source or the EOD cache."""
+    source, spot = _write_tardis_sources(directory=tmp_path)
+    cache = build_local_tardis_eod_options_cache(
+        ticker='BTC',
+        local_path=str(tmp_path),
+    )
+    paths = (source, spot, cache)
+    before = [(path.stat().st_size, path.stat().st_mtime_ns) for path in paths]
+    stored = pd.read_parquet(cache)
+    assert stored['contract_size'].tolist() == [0.1] * 4
+
+    chain = load_local_tardis_eod_options_data(
+        ticker='BTC',
+        local_path=str(tmp_path),
+    )['chain_ts']
+    assert chain['contract_size'].tolist() == [1.0] * 4
+    assert chain['contract_size'].dtype == np.dtype('float64')
+    assert [(path.stat().st_size, path.stat().st_mtime_ns) for path in paths] == before
+    assert pd.read_parquet(cache)['contract_size'].tolist() == [0.1] * 4
 
 
 def test_tardis_eod_cache_uses_exact_utc_cut_and_canonical_schema(tmp_path: Path) -> None:

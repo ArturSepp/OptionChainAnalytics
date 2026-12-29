@@ -191,17 +191,22 @@ for both currencies. The local Deribit archive loader returns 1.0 wherever the c
 present, including for archives that store 0.1. It leaves the files unchanged.
 
 History cache generations that record the earlier BTC unit are incompatible and require
-a rebuild. The Tardis hourly and end-of-day loaders pass through the source contract size.
+a rebuild. Both Tardis loaders return `contract_size=1.0` for BTC and ETH where the
+column is present. Local Tardis archives and caches store 0.1 for BTC. The loaders
+read these files unchanged.
 
 From 6.4.0, `oca.fetch_deribit_options_snapshot(ticker='BTC')` returns one live
 chain for BTC or ETH with the `deribit` extra. It calls the public instrument catalogue,
 index price and book summary in order, at least 1.05 seconds apart, without retries or
-redirects. A listing or expiry can change the set of options between calls. If the sets
+redirects. The requests use the environment's proxy and certificate settings.
+A listing or expiry can change the set of options between calls. If the sets
 differ, the function raises `ValueError` and the caller can request a fresh snapshot.
 
 The UTC receipt time after the summary arrives is the `exchange_time` of every option
 and the index of the spot close. The exchange's `creation_time` is the summary creation
-time. It gives no timestamp for an individual quote. The exchange supplies the contract
+time. If creation time is later than receipt time, the call raises `ValueError`
+because the local clock is behind the exchange clock. The summary gives no
+timestamp for an individual quote. The exchange supplies the contract
 terms, index, expiry forward, coin prices, mark implied volatility (IV), open interest
 and volume. Mark IV is converted from per cent to decimal. Sizes are unavailable.
 A missing or non-positive bid or ask gives a missing price and IV.

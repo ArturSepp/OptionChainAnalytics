@@ -406,9 +406,14 @@ def map_deribit_summary_snapshot(instruments: List[dict],
             raise ValueError(f'Expected call or put, got {right!r}')
         side = 'C' if right == 'call' else 'P'
         expiry = pd.to_datetime(item['expiration_timestamp'], unit='ms', utc=True)
-        created = pd.to_datetime(book['creation_timestamp'], unit='ms', utc=True)
-        if pd.isna(created) or created > receipt_time:
-            raise ValueError(f'Expected creation_time at or before receipt, got {created!r}')
+        created = pd.to_datetime(book.get('creation_timestamp'), unit='ms', utc=True)
+        if pd.isna(created):
+            raise ValueError(f'Missing creation_time, got {created!r}')
+        if created > receipt_time:
+            raise ValueError(
+                f'creation_time={created} is later than receipt_time={receipt_time}. '
+                'The local clock is behind the exchange clock and must be synchronised.'
+            )
         if pd.isna(expiry) or expiry <= receipt_time:
             raise ValueError(f'Expected expiry after receipt, got {expiry!r}')
         ttm = compute_time_to_maturity(maturity_time=expiry,
@@ -487,7 +492,6 @@ def _snapshot_get(method: str, params: Dict[str, str]) -> dict:
         raise ImportError("Install the 'deribit' extra to fetch a live snapshot") from error
 
     with requests.Session() as session:
-        session.trust_env = False  # Do not supply credentials from a local netrc file.
         response = session.get(url=DeribitApi().url + method,
                                params=params,
                                timeout=30,
@@ -535,6 +539,9 @@ def fetch_deribit_options_snapshot(ticker: str = 'BTC') -> OptionsDataDFs:
     in USD per coin per calendar day. The clock uses ACT/365.
 
     Calls are spaced by at least 1.05 seconds without retries or redirects.
+    Requests use the environment's proxy and certificate settings.
+    If the exchange creation time is later than the local receipt time, the
+    call raises ValueError because the local clock is behind the exchange clock.
     A catalogue mismatch raises ValueError. Repeat the whole call if needed.
     OCA supplies no Deribit data. Deribit's terms apply to the caller.
     """

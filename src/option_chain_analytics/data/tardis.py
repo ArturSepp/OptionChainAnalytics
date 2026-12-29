@@ -4,7 +4,9 @@ The source archive contains hourly BTC and ETH option observations plus their
 perpetual/index histories. ``load_local_tardis_contract_ts_data`` preserves the
 historical in-memory format used by SigmaStrats research. The standardized path
 selects observations exactly at a configured UTC hour and writes one canonical
-Parquet cache per ticker for repeatable point-in-time studies.
+Parquet cache per ticker for repeatable point-in-time studies. Both loaders
+return a contract size of 1.0 coin where the field is present. Local BTC
+archives and caches retain their stored value of 0.1.
 
 Inverse option prices remain in units of the underlying coin. ``usd_multiplier``
 is the contemporaneous expiry forward, ``spot_price`` is selected at the exact
@@ -92,18 +94,21 @@ def load_local_tardis_contract_ts_data(ticker: str = 'BTC',
     Returns
     -------
     dict[str, Any]
-        Original hourly ``chain_ts``, timestamp-indexed perpetual ``spot_data``,
+        Hourly ``chain_ts``, timestamp-indexed perpetual ``spot_data``,
         and ``ticker`` for ``OptionsDataDFs(**result)``.
 
     Notes
     -----
-    This is a local archive adapter, not a redistributable dataset. It adds the
-    historical ``forward_price`` alias when older files contain only
-    ``underlying_price``; it otherwise leaves the stored observations unchanged.
+    The loader returns ``contract_size = 1.0`` coin per option when the column
+    is present. Local BTC archives and caches retain their stored size of 0.1.
+    The loader adds the historical ``forward_price`` alias when older files
+    contain only ``underlying_price``.
     """
     chain_ts = qis.load_df_from_feather(file_name=f"{ticker}_freq_H",
                                         index_col=None,
                                         local_path=local_path)
+    if SliceColumn.CONTRACT_SIZE.value in chain_ts.columns:
+        chain_ts[SliceColumn.CONTRACT_SIZE.value] = 1.0
     if 'forward_price' not in chain_ts.columns:  # for consistency with old anlytics
         chain_ts['forward_price'] = chain_ts['underlying_price']
 
@@ -421,6 +426,7 @@ def _to_tardis_cache_utc(timestamp: Optional[pd.Timestamp], is_end: bool = False
 def _finalize_tardis_eod_options_data(chain_ts: pd.DataFrame, ticker: str) -> Dict[str, Any]:
     """Create aligned spot data and source metadata for a Tardis EOD panel."""
     chain_ts = _coerce_oca_options_frame(chain_ts)
+    chain_ts[SliceColumn.CONTRACT_SIZE.value] = 1.0
     exchange_time = SliceColumn.EXCHANGE_TIME.value
     spot_price = SliceColumn.SPOT_PRICE.value
     spot_data = (
@@ -472,6 +478,11 @@ def load_local_tardis_eod_options_data(
         If the normalized cache has not been built.
     ValueError
         If schema, policy, or source fingerprints do not match the request.
+
+    Notes
+    -----
+    The loader returns ``contract_size = 1.0`` coin per option in every row.
+    Local BTC archives and caches retain their stored size of 0.1.
     """
     ticker = ticker.upper()
     source_path = _tardis_eod_file_path(ticker, local_path, TARDIS_EOD_SOURCE_FILE_NAMES)

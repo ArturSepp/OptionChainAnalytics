@@ -9,6 +9,8 @@ All notable public changes to OptionChainAnalytics are recorded here.
 For Deribit BTC options, `contract_size` changes from 0.1 to 1.0 in the live parser,
 history reconstruction and local archive loader. The history loader rejects cache
 generations built before 6.4.0. Rebuild them before loading Deribit history.
+`load_local_tardis_contract_ts_data` and `load_local_tardis_eod_options_data` also
+return 1.0 for BTC options. Existing Tardis files and caches remain valid.
 
 ### Added
 
@@ -16,7 +18,11 @@ generations built before 6.4.0. Rebuild them before loading Deribit history.
 
 ### Changed
 
-- `parse_deribit_options_data`, `reconstruct_deribit_history` and `load_local_deribit_contract_ts_data` now return `contract_size=1.0` for BTC and ETH options. Rebuild earlier Deribit history cache generations because their unit settings are incompatible.
+- `parse_deribit_options_data`, `reconstruct_deribit_history`, `load_local_deribit_contract_ts_data`,
+  `load_local_tardis_contract_ts_data` and `load_local_tardis_eod_options_data` now return
+  `contract_size=1.0` for BTC and ETH options wherever the column is present. Rebuild earlier
+  Deribit history cache generations because their unit settings are incompatible.
+  Tardis files and caches remain valid.
 
 ## [6.3.0] - 2026-12-26
 
