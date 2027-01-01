@@ -131,10 +131,12 @@ defines every supported provider directory, cache filename, and loader.
 Empirical option research needs a public, auditable input layer: a chain reconstructed at a
 stated observation time from a stated provider record, with stated units and no look-ahead, so
 that a replication can start from the same object the study used. OCA provides that layer.
-Strategy logic and the QF-paper backtests remain in SigmaStrats, and a public example is not
-expected to reproduce results computed from a private production dataset exactly. Dataset
-licences and access terms are separate from the software licence. The paper replications
-in StochVolModels use OCA through its optional research workflow.
+[VolTradingStrats](https://github.com/ArturSepp/VolTradingStrats) implements option strategy
+backtests and the [Quantitative Finance inverse-options replication](https://github.com/ArturSepp/VolTradingStrats/blob/main/papers/crypto_options_qf_2024/README.md).
+The offline examples use model calculations and simulated data. Replaying historical
+results requires the corresponding licensed inputs. Dataset licences and access terms
+are separate from the software licence. The paper replications in StochVolModels use
+OCA through its optional research workflow.
 
 ### Research that loads its option data through OCA
 
@@ -375,6 +377,7 @@ This package is part of an open-source Python stack for quantitative finance. Th
 | [`option-chain-analytics`](https://github.com/ArturSepp/OptionChainAnalytics) *(this package)* | Point-in-time option-chain data and queries |
 | [`vanilla-option-pricers`](https://github.com/ArturSepp/VanillaOptionPricers) | Numba-vectorised BSM and Bachelier pricing |
 | [`stochvolmodels`](https://github.com/ArturSepp/StochVolModels) | Stochastic-volatility pricing and calibration |
+| [`vol-trading-strats`](https://github.com/ArturSepp/VolTradingStrats) | Option strategy backtests with delta hedging and P&L attribution |
 | [`trendfollowing`](https://github.com/ArturSepp/TrendFollowingSystems) | Closed-form trend-following analytics |
 | [`privateassets`](https://github.com/ArturSepp/privateassets) | Multi-factor PME for private assets |
 | [`goal-based-allocation`](https://github.com/ArturSepp/GoalBasedAllocation) | Goal-based allocation under regime-switching jump-diffusions |

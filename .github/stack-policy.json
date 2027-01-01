@@ -16,7 +16,8 @@
     "optimalportfolios",
     "privateassets",
     "stochvolmodels",
-    "trendfollowing"
+    "trendfollowing",
+    "vol_trading_strats"
   ],
   "optional_adapters": [
     {
