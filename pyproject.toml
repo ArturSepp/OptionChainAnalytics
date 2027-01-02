@@ -46,7 +46,7 @@ dependencies = [
     "numba>=0.63.0",
     "numpy>=2.0",
     "pandas>=2.2.0",
-    "pillow>=13.0.0",
+    "pillow>=13.1.0",
     "qis>=6.4.1",
     "scipy>=1.12.0",
     "seaborn>=0.13.0",
@@ -112,7 +112,7 @@ package-dir = {"" = "src"}
 
 [tool.uv]
 # Security floors for transitive dependencies, including lowest-direct CI resolutions.
-constraint-dependencies = ["pillow>=13.0.0", "certifi>=2026.10.19"]
+constraint-dependencies = ["pillow>=13.1.0", "certifi>=2026.10.19"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

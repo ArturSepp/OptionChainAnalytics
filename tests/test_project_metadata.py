@@ -20,7 +20,8 @@ PUBLIC_DOCS_ROOT = 'https://optionchainanalytics.readthedocs.io/en/latest/'
 
 def test_release_candidate_metadata_is_aligned() -> None:
     with (REPOSITORY_ROOT / 'pyproject.toml').open('rb') as stream:
-        project = tomllib.load(stream)['project']
+        settings = tomllib.load(stream)
+    project = settings['project']
 
     citation = (REPOSITORY_ROOT / 'CITATION.cff').read_text(encoding='utf-8')
     changelog = (REPOSITORY_ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
@@ -28,7 +29,8 @@ def test_release_candidate_metadata_is_aligned() -> None:
     assert re.fullmatch(r'\d+\.\d+\.\d+(?:\.post[1-9]\d*)?', project['version'])
     assert project['requires-python'] == '>=3.11.5'
     assert project['license'] == 'MIT'
-    assert 'pillow>=13.0.0' in project['dependencies']
+    assert 'pillow>=13.1.0' in project['dependencies']
+    assert 'pillow>=13.1.0' in settings['tool']['uv']['constraint-dependencies']
     optional_dependencies = project['optional-dependencies']
     for extra in ('deribit', 'thetadata', 'docs', 'all'):
         assert 'certifi>=2026.10.19' in optional_dependencies[extra]
@@ -43,7 +45,7 @@ def test_release_candidate_metadata_is_aligned() -> None:
     assert f"## [{project['version']}]" in changelog
 
 
-@pytest.mark.parametrize(('name', 'minimum'), [('pillow', '13.0.0'), ('certifi', '2026.10.19')])
+@pytest.mark.parametrize(('name', 'minimum'), [('pillow', '13.1.0'), ('certifi', '2026.10.19')])
 def test_lockfile_excludes_vulnerable_security_dependencies(name: str, minimum: str) -> None:
     """Every Python-specific resolution must retain the patched security floor."""
     with (REPOSITORY_ROOT / 'uv.lock').open('rb') as stream:
